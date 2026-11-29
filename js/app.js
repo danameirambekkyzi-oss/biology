@@ -993,7 +993,7 @@
             <div class="card test-card ${open ? "" : "locked"} ${paid ? "paid" : ""}">
               <div class="tc-top"><b>${esc(t.title)}</b>${k === 0 && PREMIUM ? `<span class="tag t-single">Тегін</span>` : b != null ? `<span class="tag t-single">Ең жақсы: ${b}</span>` : paid ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : open ? "" : `<span class="tag">${ic("lock", 14)} Құлыптаулы</span>`}</div>
               ${t.sub ? `<small class="tc-sub">${esc(t.sub)}</small>` : ""}
-              <small class="muted">${t.questions.length} тапсырма · ${state.mockMin} минут${k === 0 && b != null ? ` · ең жақсы: ${b}` : ""}</small>
+              <small class="muted">${t.questions.length} тапсырма · ${t.noTimer ? "уақыт шектеусіз" : state.mockMin + " минут"}${k === 0 && b != null ? ` · ең жақсы: ${b}` : ""}</small>
               ${paid ? `<button class="btn btn-primary btn-block" data-act="upgrade">${ic("lock", 16)} Премиум алу</button>` :
                 open ? `<button class="btn btn-cta btn-block" data-act="start-test" data-id="${t.id}">${inProgId(u) === t.id ? "Жалғастыру" : b != null ? "Қайта тапсыру" : "Бастау"}</button>` :
                 `<button class="btn btn-ghost btn-block" disabled>${esc(folder.tests[k - 1].title)} тапсырылғаннан кейін ашылады</button>`}
@@ -1797,7 +1797,7 @@
       const k = t.folder.tests.findIndex(x => x.id === id);
       if (k > 0 && u.role !== "teacher" && !u.history.some(h => h.testId === t.folder.tests[k - 1].id)) return toast(`Алдымен ${t.folder.tests[k - 1].title} тапсыр`);
       if (k > 0 && !hasPremium(u)) return upgradeModal(`${t.folder.title} · ${t.title} — премиум тест. Әр папкадағы Тест-1 тегін.`);
-      return startTest({ mode: "mock", testId: t.id, title: `${t.folder.title} · ${t.title}`, questions: t.questions, timeLimit: state.mockMin * 60, instant: false });
+      return startTest({ mode: "mock", testId: t.id, title: `${t.folder.title} · ${t.title}`, questions: t.questions, timeLimit: t.noTimer ? 0 : state.mockMin * 60, instant: false });  // noTimer — жинақ (уақытсыз)
     }
     if (mode === "imgf") {  // «Суретпен жұмыс» папкасы: ішіндегі суреттер бір тест болып, бірінен соң бірі
       const f = IMG_FOLDERS.find(x => x.id === id); if (!f) return;
@@ -2311,7 +2311,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202611290928")
+    import("./cloud.js?v=202611290946")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

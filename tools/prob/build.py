@@ -99,7 +99,8 @@ IMGFIX = {
     "img/tests/prob-7/q17.png": {"crop_top": 45},
     "img/tests/prob-9/q19.png": {"scale": 3},  # бүйрек суреті кішкентай
     "img/tests/prob-11/q14.png": {"scale": 2},  # мембрана сызбасы кішкентай
-    "img/tests/prob-14/q17.png": {"crop_top": 45},  # 7-нұсқадағыдай: «…дағы 1 санымен берілген ұлпа» үзіндісі                                 # «…дағы 1 санымен берілген ұлпа» үзіндісі
+    "img/tests/prob-14/q17.png": {"crop_top": 45},
+    "img/tests/prob-15/q17.png": {"crop_top": 45},  # 7-нұсқадағыдай: «…дағы 1 санымен берілген ұлпа» үзіндісі                                 # «…дағы 1 санымен берілген ұлпа» үзіндісі
 }
 for path, fx in IMGFIX.items():
     im = Image.open(f"{repo}/{path}").convert("RGB")
