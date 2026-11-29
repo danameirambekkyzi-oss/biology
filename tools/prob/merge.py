@@ -49,8 +49,14 @@ tests = []
 for k in range(n):
     qs = by["single"][k * 25:(k + 1) * 25] + blocks[k] + by["match"][k * 5:(k + 1) * 5] + by["multi"][k * 5:(k + 1) * 5]
     tests.append({"id": f"probm-{k + 1}", "title": f"{k + 1}-нұсқа", "questions": qs})
-rest = by["single"][n * 25:] + [q for b in blocks[n:] for q in b] + by["match"][n * 5:] + by["multi"][n * 5:]
-if rest: tests.append({"id": "probm-rest", "title": "Қалған сұрақтар", "sub": "Толық нұсқаға жетпеген сұрақтар (кейін реттеледі)", "noTimer": True, "questions": rest})
+# Контекстсіз нұсқалар (мұғалім: қалғандарынан 25 single + 5 multi + 5 match)
+S, M, X = by["single"][n * 25:], by["match"][n * 5:], by["multi"][n * 5:]
+m = min(len(S) // 25, len(M) // 5, len(X) // 5)
+for k in range(m):
+    qs = S[k * 25:(k + 1) * 25] + M[k * 5:(k + 1) * 5] + X[k * 5:(k + 1) * 5]
+    tests.append({"id": f"probm-{n + k + 1}", "title": f"{n + k + 1}-нұсқа", "sub": "Контекстік сұрақтарсыз (35 тапсырма)", "questions": qs})
+rest = S[m * 25:] + [q for b in blocks[n:] for q in b] + M[m * 5:] + X[m * 5:]
+if rest: tests.append({"id": "probm-rest", "title": "Қалған сұрақтар", "sub": "Нұсқаға жетпеген сұрақтар", "noTimer": True, "questions": rest})
 F.update({"tests": tests, "merged": True})
 with open(path, "w", encoding="utf-8") as fh:
     fh.write("/* «Пробныйда келген нұсқалар» — мұғалімнің .docx файлдары, қайталанатын сұрақтарсыз біріктірілген (tools/prob/build.py → merge.py) */\n")
