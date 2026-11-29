@@ -56,7 +56,22 @@ for k in range(m):
     qs = S[k * 25:(k + 1) * 25] + M[k * 5:(k + 1) * 5] + X[k * 5:(k + 1) * 5]
     tests.append({"id": f"probm-{n + k + 1}", "title": f"{n + k + 1}-нұсқа", "sub": "Контекстік сұрақтарсыз (35 тапсырма)", "questions": qs})
 rest = S[m * 25:] + [q for b in blocks[n:] for q in b] + M[m * 5:] + X[m * 5:]
-if rest: tests.append({"id": "probm-rest", "title": "Қалған сұрақтар", "sub": "Нұсқаға жетпеген сұрақтар", "noTimer": True, "questions": rest})
+# Қалғанын толық емес нұсқаларға бөлу (мұғалім: 3 нұсқа, неше сұрақ жетпейтіні жазылады)
+REST_PARTS = 3
+if rest:
+    kinds = (("single", 25, "бір жауапты"), ("match", 5, "сәйкестендіру"), ("multi", 5, "көп жауапты"))
+    pools = {k: [q for q in rest if q["type"] == k] for k, _, _ in kinds}
+    assert all(q["type"] in pools for q in rest), "қалғанында контекст бар — бөлуді қайта қара"
+    base = len(tests)
+    for j in range(REST_PARTS):
+        qs, miss = [], []
+        for k, need, name in kinds:
+            pool = pools[k]; a = len(pool) * j // REST_PARTS; b = len(pool) * (j + 1) // REST_PARTS
+            qs += pool[a:b]
+            if b - a < need: miss.append(f"{need - (b - a)} {name}")
+        tests.append({"id": f"probm-{base + j + 1}", "title": f"{base + j + 1}-нұсқа",
+                      "sub": ("Толық емес. Жетпейді: " + ", ".join(miss) + "; контекстік сұрақ жоқ") if miss else "Контекстік сұрақтарсыз",
+                      "questions": qs})
 F.update({"tests": tests, "merged": True})
 with open(path, "w", encoding="utf-8") as fh:
     fh.write("/* «Пробныйда келген нұсқалар» — мұғалімнің .docx файлдары, қайталанатын сұрақтарсыз біріктірілген (tools/prob/build.py → merge.py) */\n")
