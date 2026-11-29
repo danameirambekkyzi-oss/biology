@@ -89,7 +89,8 @@ for n, f in enumerate(files, 1):
 from PIL import Image, ImageDraw, ImageFilter
 IMGFIX = {
     "img/tests/prob-7/q19.png": {"white": [(97, 146, 140, 161)], "scale": 3},  # «несеп» қолжазбасы; сурет кішкентай
-    "img/tests/prob-7/q17.png": {"crop_top": 45},                                 # «…дағы 1 санымен берілген ұлпа» үзіндісі
+    "img/tests/prob-7/q17.png": {"crop_top": 45},
+    "img/tests/prob-9/q19.png": {"scale": 3},  # бүйрек суреті кішкентай                                 # «…дағы 1 санымен берілген ұлпа» үзіндісі
 }
 for path, fx in IMGFIX.items():
     im = Image.open(f"{repo}/{path}").convert("RGB")
