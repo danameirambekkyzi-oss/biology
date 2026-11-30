@@ -9,6 +9,7 @@ L = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 5, "А": 0, "В": 1, "С": 2, 
 OPT = re.compile(r"^([A-FАВСДЕ])\)\s*(.*?)\s*(✅)?\s*$")
 QN = re.compile(r"^(\d+)\.\s*(.*)$")
 FIX = {  # файл → {сұрақ: өзгерту}
+    "prob-x1": {59: {"img": ["img/tests/prob-x1/q59-2.png"]}},  # мұғалім жіберген анығырақ тері суреті (tools/sources/prob/img/x1-q59-skin.png)
     10: {17: {"correct": [0]}},  # мұғалім: уытты заттардың концентрациясын төмендету — Сұйылту (6-файлдағыдай)
     12: {26: {"correct": [3]}},  # мұғалім: жауабы — жүрекше (10-нұсқадағыдай)
     14: {37: {"options": {3: "Сальмонелла"}}},  # файлда D мен E бірдей «Спора түзбейтін таяқшалар»; мұғалім: D — сальмонелла (E дұрыс)
@@ -87,7 +88,7 @@ for n, f in enumerate(files, 1):
         pending_ctx = {"contextTitle": t.strip(), "context": rest.strip()}; in_ctx = True
     for q in qs:
         k = int(q["id"].split("-q")[1])
-        fx = FIX.get(n, {}).get(k, {})
+        fx = FIX.get(tid, FIX.get(n, {}) if not extra else {}).get(k, {})
         for i, v in fx.get("options", {}).items(): q["options"][i] = v
         for key in ("q", "img", "correct", "type", "items"):
             if key in fx: q[key] = fx[key]
@@ -97,6 +98,10 @@ for n, f in enumerate(files, 1):
         if not q["correct"]: print("ЖАУАПСЫЗ:", q["id"], q["q"])
     assert extra or len(qs) == 40, (f, len(qs))
     tests.append({"id": tid, "title": "Жаңа сұрақтар" if extra else f"{n}-нұсқа", "questions": qs, **({"extra": True} if extra else {})})
+# Мұғалім кейін жіберген суреттер (файлдағының орнына)
+import shutil as _sh
+for _src, _dst in (("x1-q59-skin.png", "img/tests/prob-x1/q59-2.png"),):
+    _sh.copy(f"{repo}/tools/sources/prob/img/{_src}", f"{repo}/{_dst}")
 # Суреттерді тазарту: жауапқа сілтейтін қолжазба, сұраққа сәйкес келмейтін тақырып үзіндісі (бастапқы суреттің пикселімен)
 from PIL import Image, ImageDraw, ImageFilter
 IMGFIX = {

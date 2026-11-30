@@ -7334,7 +7334,7 @@
       1
      ],
      "img": [
-      "img/tests/prob-x1/q59.png"
+      "img/tests/prob-x1/q59-2.png"
      ],
      "type": "single"
     },
