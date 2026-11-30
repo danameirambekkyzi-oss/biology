@@ -29,7 +29,8 @@ def same(a, b):
 KEEP = {}
 uniq, dups, conflicts = [], 0, []
 blocks, seen_ctx = [], []   # контекст блоктары (5 сұрақ бірге)
-for t in F["tests"]:
+EXTRA = [t for t in F["tests"] if t.get("extra")]   # «жаңа сұрақтар» жинақтары — бар нұсқаларды толтыруға
+for t in [t for t in F["tests"] if not t.get("extra")]:
     ctx = [q for q in t["questions"] if q["type"] == "context"]
     title = norm(ctx[0].get("contextTitle", "")) if ctx else ""
     if ctx and not any(sim(title, s) > 0.9 for s in seen_ctx):
@@ -72,6 +73,53 @@ if rest:
         tests.append({"id": f"probm-{base + j + 1}", "title": f"{base + j + 1}-нұсқа",
                       "sub": ("Толық емес. Жетпейді: " + ", ".join(miss) + "; контекстік сұрақ жоқ") if miss else "Контекстік сұрақтарсыз",
                       "questions": qs})
+# ---- «Жаңа сұрақтар» жинақтары: алдымен толық емес нұсқаларды толтырады, артығы — жаңа нұсқалар ----
+KINDS = (("single", 25, "бір жауапты"), ("match", 5, "сәйкестендіру"), ("multi", 5, "көп жауапты"))
+E = {k: [] for k, _, _ in KINDS}; Eblocks = []; edup = 0
+for t in EXTRA:
+    blk = [q for q in t["questions"] if q["type"] == "context"]
+    if blk and not any(sim(norm(blk[0].get("contextTitle", "")), s_) > 0.9 for s_ in seen_ctx): Eblocks.append(blk)
+    for q in t["questions"]:
+        if q["type"] == "context": continue
+        d = next((u for u in uniq if same(u, q) and ans_same(u, q)), None)
+        if d is not None: edup += 1; continue
+        uniq.append(q); E[q["type"]].append(q)
+def note(qs):
+    c = {k: sum(q["type"] == k for q in qs) for k, _, _ in KINDS}
+    miss = [f"{need - c[k]} {name}" for k, need, name in KINDS if c[k] < need]
+    if not any(q["type"] == "context" for q in qs): miss.append("5 контекстік")
+    return ("Толық емес. Жетпейді: " + ", ".join(miss)) if any("контекстік" not in m for m in miss) else ("Контекстік сұрақтарсыз" if miss else None)
+def order(qs):  # ҰБТ реті: single → context → match → multi
+    rank = {"single": 0, "context": 1, "match": 2, "multi": 3}
+    return sorted(qs, key=lambda q: rank[q["type"]])
+for t in tests:
+    sub = t.get("sub", "")
+    if not sub.startswith("Толық емес"): continue
+    qs = t["questions"]
+    for k, need, _ in KINDS:
+        have = sum(q["type"] == k for q in qs)
+        while have < need and E[k]: qs.append(E[k].pop(0)); have += 1
+    if not any(q["type"] == "context" for q in qs) and Eblocks: qs += Eblocks.pop(0)
+    t["questions"] = order(qs); nt = note(t["questions"])
+    if nt: t["sub"] = nt
+    else: t.pop("sub", None)
+while E["single"] or E["match"] or E["multi"] or Eblocks:  # артығы — жаңа нұсқа(лар)
+    qs = []
+    for k, need, _ in KINDS: qs += E[k][:need]; del E[k][:need]
+    if Eblocks: qs += Eblocks.pop(0)
+    if not qs: break
+    k = len(tests) + 1; t = {"id": f"probm-{k}", "title": f"{k}-нұсқа", "questions": order(qs)}
+    nt = note(qs)
+    if nt: t["sub"] = nt
+    tests.append(t)
+    full = all(sum(q["type"] == kk for q in qs) >= need for kk, need, _ in KINDS)
+    if not full:  # толық емес нұсқа — қалғанының бәрі осыған
+        for kk, _, _ in KINDS: t["questions"] += E[kk]; E[kk] = []
+        for b in Eblocks: t["questions"] += b
+        Eblocks = []; t["questions"] = order(t["questions"]); nt = note(t["questions"])
+        if nt: t["sub"] = nt
+        break
+if EXTRA: print("жаңа сұрақтардан қайталанған:", edup)
 F.update({"tests": tests, "merged": True})
 with open(path, "w", encoding="utf-8") as fh:
     fh.write("/* «Пробныйда келген нұсқалар» — мұғалімнің .docx файлдары, қайталанатын сұрақтарсыз біріктірілген (tools/prob/build.py → merge.py) */\n")

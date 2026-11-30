@@ -43,7 +43,9 @@ def body(d):  # абзацтар мен кестелер құжаттағы ре
 
 tests = []
 for n, f in enumerate(files, 1):
-    tid = f"prob-{n}"; qs = []; cur = None; ctx = None; ctx_left = 0; pending_ctx = None; in_ctx = False
+    extra = "extra" in f.rsplit("/", 1)[-1]  # «жаңа сұрақтар» жинағы (40 емес, бөлімдері еркін)
+    tid = f"prob-x{sum('extra' in g.rsplit('/', 1)[-1] for g in files[:n])}" if extra else f"prob-{n}"
+    qs = []; cur = None; ctx = None; ctx_left = 0; pending_ctx = None; in_ctx = False; ctx_sec = False
     for kind, x in body(docx.Document(f)):
         if kind == "img":  # сурет — ағымдағы сұраққа
             import os
@@ -61,7 +63,9 @@ for n, f in enumerate(files, 1):
                 items.append({"text": re.sub(r"^\d+\)\s*", "", r[0]), "answer": L[m.group(1)]})
             cur.update({"type": "match", "items": items, "correct": [i["answer"] for i in items]}); continue
         if not x: continue
-        if re.match(r"^(І|ІІ|ІІІ|IV|II|III|I)\s+бөлім", x) or x.startswith("Биология тест"): continue
+        if re.match(r"^(І|ІІ|ІІІ|IV|II|III|I|V)\s+бөлім", x):
+            ctx_sec = "онтекст" in x; pending_ctx = None; continue
+        if x.startswith("Биология тест") or x.startswith("Биология —"): continue
         m = OPT.match(x)
         if m and cur is not None and "items" not in cur:
             cur["options"].append(m.group(2))
@@ -75,7 +79,7 @@ for n, f in enumerate(files, 1):
             k = int(m.group(1))
             cur = {"id": f"{tid}-q{k}", "module": "", "q": m.group(2), "options": [], "correct": []}
             in_ctx = False
-            if pending_ctx and 26 <= k <= 30: cur.update(pending_ctx); cur["type"] = "context"
+            if pending_ctx and (ctx_sec if extra else 26 <= k <= 30): cur.update(pending_ctx); cur["type"] = "context"
             qs.append(cur); continue
         # нөмірсіз ұзын мәтін — контекст («Тақырыбы. Мәтін…»)
         t, rest = (x.split(".", 1) + [""])[:2]
@@ -86,12 +90,12 @@ for n, f in enumerate(files, 1):
         for i, v in fx.get("options", {}).items(): q["options"][i] = v
         for key in ("q", "img", "correct", "type", "items"):
             if key in fx: q[key] = fx[key]
-        q.setdefault("type", "multi" if len(q["options"]) > 4 else "single")
+        q.setdefault("type", "multi" if len(q["options"]) > 4 or len(q["correct"]) > 1 else "single")
         bold = q.pop("bold", [])
         if not q["correct"] and bold: q["correct"] = bold  # ✅ жоқ — жауап қалың қаріппен белгіленген
         if not q["correct"]: print("ЖАУАПСЫЗ:", q["id"], q["q"])
-    assert len(qs) == 40, (f, len(qs))
-    tests.append({"id": tid, "title": f"{n}-нұсқа", "questions": qs})
+    assert extra or len(qs) == 40, (f, len(qs))
+    tests.append({"id": tid, "title": "Жаңа сұрақтар" if extra else f"{n}-нұсқа", "questions": qs, **({"extra": True} if extra else {})})
 # Суреттерді тазарту: жауапқа сілтейтін қолжазба, сұраққа сәйкес келмейтін тақырып үзіндісі (бастапқы суреттің пикселімен)
 from PIL import Image, ImageDraw, ImageFilter
 IMGFIX = {
