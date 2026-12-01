@@ -1656,7 +1656,7 @@
       5
      ],
      "img": [
-      "img/tests/nagyz-2/q33.png"
+      "img/tests/nagyz-2/q33-2.png"
      ]
     },
     {

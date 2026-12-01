@@ -1,5 +1,6 @@
 import sys, re, json, html, os, shutil
 # Ескерту: бұл скрипт nagyz.js-ті толық қайта жазады; кейін tools/nagyz/build_anat_gen.py-ді іске қосыңыз (Тест-3–5).
+# Кейінгі түзетулер (қайта құрсаңыз қайталаңыз): Тест-2 q33 суретінен «Гидраның бүршіктенуі» жазуы кесілді → img/tests/nagyz-2/q33-2.png
 import docx
 from docx.oxml.ns import qn
 src, repo = sys.argv[1], sys.argv[2]
