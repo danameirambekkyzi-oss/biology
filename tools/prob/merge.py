@@ -72,7 +72,7 @@ if rest:
             if b - a < need: miss.append(f"{need - (b - a)} {name}")
         tests.append({"id": f"probm-{base + j + 1}", "title": f"{base + j + 1}-нұсқа",
                       "sub": ("Толық емес. Жетпейді: " + ", ".join(miss) + "; контекстік сұрақ жоқ") if miss else "Контекстік сұрақтарсыз",
-                      "questions": qs})
+                      "questions": qs, "_partial": True})
 # ---- «Жаңа сұрақтар» жинақтары: алдымен толық емес нұсқаларды толтырады, артығы — жаңа нұсқалар ----
 KINDS = (("single", 25, "бір жауапты"), ("match", 5, "сәйкестендіру"), ("multi", 5, "көп жауапты"))
 E = {k: [] for k, _, _ in KINDS}; Eblocks = []; edup = 0
@@ -88,13 +88,13 @@ def note(qs):
     c = {k: sum(q["type"] == k for q in qs) for k, _, _ in KINDS}
     miss = [f"{need - c[k]} {name}" for k, need, name in KINDS if c[k] < need]
     if not any(q["type"] == "context" for q in qs): miss.append("5 контекстік")
-    return ("Толық емес. Жетпейді: " + ", ".join(miss)) if any("контекстік" not in m for m in miss) else ("Контекстік сұрақтарсыз" if miss else None)
+    return ("Толық емес. Жетпейді: " + ", ".join(miss)) if miss else None
 def order(qs):  # ҰБТ реті: single → context → match → multi
     rank = {"single": 0, "context": 1, "match": 2, "multi": 3}
     return sorted(qs, key=lambda q: rank[q["type"]])
 for t in tests:
     sub = t.get("sub", "")
-    if not sub.startswith("Толық емес"): continue
+    if not t.get("_partial"): continue  # тек бастапқы толық емес нұсқалар (бұрынғы 8–10)
     qs = t["questions"]
     for k, need, _ in KINDS:
         have = sum(q["type"] == k for q in qs)
@@ -112,13 +112,11 @@ while E["single"] or E["match"] or E["multi"] or Eblocks:  # артығы — ж
     nt = note(qs)
     if nt: t["sub"] = nt
     tests.append(t)
-    full = all(sum(q["type"] == kk for q in qs) >= need for kk, need, _ in KINDS)
-    if not full:  # толық емес нұсқа — қалғанының бәрі осыған
-        for kk, _, _ in KINDS: t["questions"] += E[kk]; E[kk] = []
-        for b in Eblocks: t["questions"] += b
-        Eblocks = []; t["questions"] = order(t["questions"]); nt = note(t["questions"])
-        if nt: t["sub"] = nt
-        break
+    # мұғалім: әр нұсқа нормадан аспайды (25/5/5/5); артығы келесі нұсқаға, жетпейтіні «Жетпейді: …» деп жазылады
+for t in tests:  # әр нұсқаның карточкасында не жетпейтіні
+    t.pop("_partial", None); nt = note(t["questions"])
+    if nt: t["sub"] = nt
+    else: t.pop("sub", None)
 if EXTRA: print("жаңа сұрақтардан қайталанған:", edup)
 F.update({"tests": tests, "merged": True})
 with open(path, "w", encoding="utf-8") as fh:
