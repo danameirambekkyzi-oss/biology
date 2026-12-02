@@ -75,15 +75,7 @@ if rest:
                       "questions": qs, "_partial": True})
 # ---- «Жаңа сұрақтар» жинақтары: алдымен толық емес нұсқаларды толтырады, артығы — жаңа нұсқалар ----
 KINDS = (("single", 25, "бір жауапты"), ("match", 5, "сәйкестендіру"), ("multi", 5, "көп жауапты"))
-E = {k: [] for k, _, _ in KINDS}; Eblocks = []; edup = 0
-for t in EXTRA:
-    blk = [q for q in t["questions"] if q["type"] == "context"]
-    if blk and not any(sim(norm(blk[0].get("contextTitle", "")), s_) > 0.9 for s_ in seen_ctx): Eblocks.append(blk)
-    for q in t["questions"]:
-        if q["type"] == "context": continue
-        d = next((u for u in uniq if same(u, q) and ans_same(u, q)), None)
-        if d is not None: edup += 1; continue
-        uniq.append(q); E[q["type"]].append(q)
+edup = 0
 def note(qs):
     c = {k: sum(q["type"] == k for q in qs) for k, _, _ in KINDS}
     miss = [f"{need - c[k]} {name}" for k, need, name in KINDS if c[k] < need]
@@ -92,26 +84,31 @@ def note(qs):
 def order(qs):  # ҰБТ реті: single → context → match → multi
     rank = {"single": 0, "context": 1, "match": 2, "multi": 3}
     return sorted(qs, key=lambda q: rank[q["type"]])
-for t in tests:
-    sub = t.get("sub", "")
-    if not t.get("_partial"): continue  # тек бастапқы толық емес нұсқалар (бұрынғы 8–10)
-    qs = t["questions"]
-    for k, need, _ in KINDS:
-        have = sum(q["type"] == k for q in qs)
-        while have < need and E[k]: qs.append(E[k].pop(0)); have += 1
-    if not any(q["type"] == "context" for q in qs) and Eblocks: qs += Eblocks.pop(0)
-    t["questions"] = order(qs); nt = note(t["questions"])
-    if nt: t["sub"] = nt
-    else: t.pop("sub", None)
-while E["single"] or E["match"] or E["multi"] or Eblocks:  # артығы — жаңа нұсқа(лар)
-    qs = []
-    for k, need, _ in KINDS: qs += E[k][:need]; del E[k][:need]
-    if Eblocks: qs += Eblocks.pop(0)
-    if not qs: break
-    k = len(tests) + 1; t = {"id": f"probm-{k}", "title": f"{k}-нұсқа", "questions": order(qs)}
-    nt = note(qs)
-    if nt: t["sub"] = nt
-    tests.append(t)
+# Әр «жаңа сұрақтар» файлы ретімен: 1-файл тек бастапқы толық емес нұсқаларды (бұрынғы 8–10) толтырады;
+# келесі файлдар (мұғалім, 2026-12-02) — жетпей тұрған КЕЗ КЕЛГЕН нұсқаны ретімен толтырады. Артығы — жаңа нұсқа(лар).
+for fi, t_ in enumerate(EXTRA):
+    E = {k: [] for k, _, _ in KINDS}; Eblocks = []
+    blk = [q for q in t_["questions"] if q["type"] == "context"]
+    if blk and not any(sim(norm(blk[0].get("contextTitle", "")), s_) > 0.9 for s_ in seen_ctx): Eblocks.append(blk)
+    for q in t_["questions"]:
+        if q["type"] == "context": continue
+        d = next((u for u in uniq if same(u, q) and ans_same(u, q)), None)
+        if d is not None: edup += 1; print("  қайталанған:", q["id"], "=", d["id"]); continue
+        uniq.append(q); E[q["type"]].append(q)
+    for t in tests:
+        if fi == 0 and not t.get("_partial"): continue
+        qs = t["questions"]
+        for k, need, _ in KINDS:
+            have = sum(q["type"] == k for q in qs)
+            while have < need and E[k]: qs.append(E[k].pop(0)); have += 1
+        if not any(q["type"] == "context" for q in qs) and Eblocks: qs += Eblocks.pop(0)
+        t["questions"] = order(qs)
+    while E["single"] or E["match"] or E["multi"] or Eblocks:  # артығы — жаңа нұсқа(лар)
+        qs = []
+        for k, need, _ in KINDS: qs += E[k][:need]; del E[k][:need]
+        if Eblocks: qs += Eblocks.pop(0)
+        if not qs: break
+        k = len(tests) + 1; tests.append({"id": f"probm-{k}", "title": f"{k}-нұсқа", "questions": order(qs)})
     # мұғалім: әр нұсқа нормадан аспайды (25/5/5/5); артығы келесі нұсқаға, жетпейтіні «Жетпейді: …» деп жазылады
 for t in tests:  # әр нұсқаның карточкасында не жетпейтіні
     t.pop("_partial", None); nt = note(t["questions"])
