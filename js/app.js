@@ -396,7 +396,7 @@
   function secretAdd(s, d) {
     const ch = CHAPTERS.find(c => c.module === s.module); if (!ch || secretOpen[s.id]) return;
     const t = d.test, im = d.images || {};
-    t.questions.forEach(q => { if (q.img) q.img = q.img.map(x => im[x] || x); QBY[q.id] = q; });
+    t.questions.forEach(q => { if (q.img) q.img = q.img.map(x => im[x] || x); (q.items || []).forEach(it => { if (it.img) it.img = im[it.img] || it.img; }); QBY[q.id] = q; });
     t.secret = true; ch.tests.push(t); CH_TESTS.push(Object.assign({ chapter: ch }, t)); secretOpen[s.id] = true;
   }
   async function secretUnlock(pass) {
@@ -1809,6 +1809,7 @@
     const perm = given || shuffle(q.options.map((_, i) => i)), inv = [];
     perm.forEach((old, i) => { inv[old] = i; });
     const c = Object.assign({}, q, { options: perm.map(i => q.options[i]), correct: q.correct.map(i => inv[i]) });
+    if (q.cols) c.cols = q.cols.map(col => Object.assign({}, col, { opts: col.opts.map(i => inv[i]).sort((a, b) => a - b) }));  // кесте бағандары
     if (q.type === "label") c.zones = q.zones.map(z => Object.assign({}, z, { answer: inv[z.answer] }));
     else if (q.type === "match") c.items = q.items.map(it => Object.assign({}, it, it.answers ? { answers: it.answers.map(i => inv[i]).sort((a, b) => a - b) } : { answer: inv[it.answer] }));
     else c.correct.sort((a, b) => a - b);
@@ -1958,6 +1959,44 @@
             return interactive ? `<button class="ml ${cls}" data-act="pick-match" data-k="${k}" data-i="${i}" ${checked ? "disabled" : ""}>${LETTERS[i]}</button>` : `<span class="ml ${cls}">${LETTERS[i]}</span>`;
           }).join("")}</div></div>`; }).join("")}</div>`;
   }
+  /* Кесте түріндегі сәйкестендіру (layout: "table", мұғалімнің файлындағыдай): сол жақта элементтер (мәтін/сурет), оң жақта ұяшықтар;
+     жауаптар тізімінен біреуін басып, ұяшықты басады (немесе ұяшықты басып, тізімнен таңдайды). cols — бағандар (әрқайсысының өз нұсқалары, multi — бірнеше жауап). */
+  const tbCols = q => q.cols || [{ t: "Жауап", opts: q.options.map((_, i) => i), multi: mAll(q) }];
+  const tbIn = (q, k, c) => { const v = state.test && state.test.answers[state.test.cur], x = (v || [])[k], col = tbCols(q)[c];
+    return (Array.isArray(x) ? x : x != null && x >= 0 ? [x] : []).filter(i => col.opts.includes(i)); };
+  function tbPut(k, c, i) {
+    const t = state.test; if (!t || t.checked[t.cur]) return;
+    const q = t.questions[t.cur], col = tbCols(q)[c], sel = (t.answers[t.cur] || []).slice(); while (sel.length < q.items.length) sel.push(null);
+    if (!mAll(q)) sel[k] = sel[k] === i ? null : i;
+    else { let x = (sel[k] || []).slice(); if (x.includes(i)) x = x.filter(j => j !== i); else { if (!col.multi) x = x.filter(j => !col.opts.includes(j)); x.push(i); } sel[k] = x.sort((a, b) => a - b); }
+    t.answers[t.cur] = sel; state.tbPick = null; renderTestKeepScroll();
+  }
+  function tbPicker(k, c) {  // ұяшықты басқанда — сол бағанның нұсқалары
+    const t = state.test, q = t.questions[t.cur], col = tbCols(q)[c], it = q.items[k];
+    const body = () => col.opts.map(i => `<button class="tb-po ${tbIn(q, k, c).includes(i) ? "on" : ""}" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${q.options[i]}</span></button>`).join("");
+    openModal(`<h3 style="margin-bottom:4px">${k + 1}. ${plain(it.text) ? esc(plain(it.text)) : `${k + 1}-сурет`}</h3><p class="muted" style="margin-top:0">${esc(col.t)}${col.multi ? " · бірнеше жауап таңдауға болады" : ""}</p>
+      <div class="tb-plist">${body()}</div><div class="btn-row"><button class="btn btn-primary" data-close>Дайын</button></div>`, (m, close) => {
+      m.addEventListener("click", e => { const b = e.target.closest(".tb-po"); if (!b) return; tbPut(k, c, +b.dataset.i);
+        if (!col.multi) return close(); $(".tb-plist", m).innerHTML = body(); });
+    });
+  }
+  function tableHtml(q, sel, checked, interactive) {
+    sel = sel || []; const cols = tbCols(q), pick = state.tbPick && state.tbPick.q === q.id ? state.tbPick.i : null;
+    const short = i => plain(q.options[i]).length <= (cols.length > 1 ? 70 : 34);  // ұзын сипаттамада — тек әріп
+    const chip = (i, cls) => `<span class="tb-chip ${cls || ""}"><b>${LETTERS[i]}</b>${short(i) ? `<span class="tb-ct">${q.options[i]}</span>` : ""}</span>`;
+    const rows = q.items.map((it, k) => { const x = sel[k], has = Array.isArray(x) ? x : x != null && x >= 0 ? [x] : [];
+      return `<tr><td class="tb-item"><b>${k + 1}.</b> ${it.text || ""}${it.img ? `<img class="tb-img" src="${esc(it.img)}" alt="">` : ""}</td>${cols.map((col, c) => {
+        if ((it.none || []).includes(c)) return `<td class="tb-cell tb-none">—</td>`;
+        const mine = has.filter(i => col.opts.includes(i)), right = itAns(it).filter(i => col.opts.includes(i));
+        if (checked) return `<td class="tb-cell">${mine.map(i => chip(i, right.includes(i) ? "ok" : "bad")).join("")}${right.filter(i => !mine.includes(i)).map(i => chip(i, "miss")).join("")}</td>`;
+        const inner = mine.length ? mine.map(i => chip(i, "")).join("") : `<span class="tb-ph">${pick != null && col.opts.includes(pick) ? "осында қою" : "+ таңда"}</span>`;
+        return `<td class="tb-cell">${interactive ? `<button class="tb-slot ${pick != null && col.opts.includes(pick) ? "ready" : ""}" data-act="tb-slot" data-k="${k}" data-c="${c}">${inner}</button>` : inner}</td>`; }).join("")}</tr>`; }).join("");
+    const table = `<div class="tb-scroll"><table class="tb"><thead><tr><th>${esc(q.head || "")}</th>${cols.map(c => `<th>${esc(c.t)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    const bank = cols.map(col => `<div class="tb-group">${cols.length > 1 ? `<b class="tb-gt">${esc(col.t)}</b>` : ""}${col.opts.map(i =>
+      interactive && !checked ? `<button class="tb-opt ${pick === i ? "sel" : ""}" data-act="tb-pick" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${q.options[i]}</span></button>`
+        : `<div class="tb-opt"><span class="letter">${LETTERS[i]}</span><span>${q.options[i]}</span></div>`).join("")}</div>`).join("");
+    return `<div class="tb-wrap ${cols.length > 1 ? "wide" : ""}" style="--tb-cols:${cols.length}">${table}<div class="tb-bank">${interactive && !checked ? `<p class="muted tb-hint" style="grid-column:1/-1">Жауапты басып, кестедегі ұяшықты бас (немесе ұяшықты басып, тізімнен таңда). Қайта бассаң — алынады.</p>` : ""}${bank}</div></div>`;
+  }
   // Жазып жауап беру: регистр, қазақ әріптері, бос орын/сызықша, қосарланған әріп, 1–2 әріп қатесі және жалғау («колхицинмен») кешіріледі
   const wNorm = s => rqNorm(s || "").replace(/ /g, "").replace(/(.)\1+/g, "$1");
   function wOk(it, v) {
@@ -2048,7 +2087,7 @@
         ${contextHtml(q)}
         <div class="q-text">${q.q}</div>
         ${q.type === "label" ? "" : imgsHtml(q.img)}
-        ${q.type === "write" ? writeHtml(q, sel, checked, true) : q.type === "label" ? labelHtml(q, sel, checked, true) : q.type === "match" ? matchHtml(q, sel, checked, true) : `<div class="opts">${q.options.map((o, i) => `
+        ${q.type === "write" ? writeHtml(q, sel, checked, true) : q.type === "label" ? labelHtml(q, sel, checked, true) : q.type === "match" ? (q.layout === "table" ? tableHtml : matchHtml)(q, sel, checked, true) : `<div class="opts">${q.options.map((o, i) => `
           <button class="opt ${multi ? "multi" : "single"} ${optClass(i)}" data-act="pick" data-i="${i}" ${checked ? "disabled" : ""} aria-pressed="${sel.includes(i)}">
             <span class="letter">${LETTERS[i]}</span><span>${o}</span></button>`).join("")}
         </div>`}
@@ -2150,7 +2189,7 @@
           ${q.context && (i === 0 || t.questions[i - 1].context !== q.context) ? contextHtml(Object.assign({}, q, { _ctxOpen: false })) : ""}
           <div class="q-text">${q.q}</div>
           ${q.type === "label" ? "" : imgsHtml(q.img)}
-          ${q.type === "write" ? writeHtml(q, sel, true, false) : q.type === "label" ? labelHtml(q, sel, true, false) : q.type === "match" ? matchHtml(q, sel, true, false) : `<div class="opts">${q.options.map((o, j) => `<div class="opt ${isMulti(q) ? "multi" : "single"} ${cls(j)}"><span class="letter">${LETTERS[j]}</span><span>${o}</span></div>`).join("")}</div>`}
+          ${q.type === "write" ? writeHtml(q, sel, true, false) : q.type === "label" ? labelHtml(q, sel, true, false) : q.type === "match" ? (q.layout === "table" ? tableHtml : matchHtml)(q, sel, true, false) : `<div class="opts">${q.options.map((o, j) => `<div class="opt ${isMulti(q) ? "multi" : "single"} ${cls(j)}"><span class="letter">${LETTERS[j]}</span><span>${o}</span></div>`).join("")}</div>`}
           ${q.explain ? `<div class="explain"><b>Түсініктеме:</b> ${q.explain}</div>` : ""}${reportBtn(u, t, i, "res")}</div>`; }).join("")}
       <div class="card" style="margin-top:8px">${rulesHtml()}</div>
     </div>`;
@@ -2293,6 +2332,10 @@
     },
     "label-word": el => { const i = +el.dataset.i; state.labelPick = state.labelPick === i ? null : i; renderTestKeepScroll(); },
     "label-zone": el => labelPut(+el.dataset.k, state.labelPick),
+    "tb-pick": el => { const q = state.test.questions[state.test.cur], i = +el.dataset.i;
+      state.tbPick = state.tbPick && state.tbPick.q === q.id && state.tbPick.i === i ? null : { q: q.id, i }; renderTestKeepScroll(); },
+    "tb-slot": el => { const q = state.test.questions[state.test.cur], k = +el.dataset.k, c = +el.dataset.c, p = state.tbPick;
+      if (p && p.q === q.id && tbCols(q)[c].opts.includes(p.i)) tbPut(k, c, p.i); else tbPicker(k, c); },
     "pick-match": el => {
       const t = state.test, q = t.questions[t.cur], k = +el.dataset.k, i = +el.dataset.i;
       if (t.checked[t.cur]) return;
@@ -2385,7 +2428,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612031755")
+    import("./cloud.js?v=202612031837")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
