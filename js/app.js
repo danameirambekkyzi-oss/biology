@@ -21,7 +21,7 @@
   const CLOUD = !!(CFG.firebase && CFG.firebase.apiKey && CFG.firebase.enabled !== false); // Firebase қосылған ба
   const GRADS = ["linear-gradient(135deg,#7C3AED,#EC4899)", "linear-gradient(135deg,#3B82F6,#22D3EE)", "linear-gradient(135deg,#EC4899,#F59E0B)", "linear-gradient(135deg,#10B981,#3B82F6)"];
   const DB_KEY = "bioubt_db_v1", SESSION_KEY = "bioubt_session", THEME_KEY = "bioubt_theme", DEMO_KEY = "bioubt_demo";
-  const LETTERS = "ABCDEFGH";
+  const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const DAYS = ["Жс", "Дс", "Сс", "Ср", "Бс", "Жм", "Сн"];
   const MONTH_NAMES = ["Қаңтар", "Ақпан", "Наурыз", "Сәуір", "Мамыр", "Маусым", "Шілде", "Тамыз", "Қыркүйек", "Қазан", "Қараша", "Желтоқсан"];
   const fmtDate = t => { const d = new Date(t); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear(); };
@@ -103,7 +103,8 @@
     q.zones.forEach((x, j) => { if (x.g === z.g && lbOk(q, sel, j)) { const i = left.indexOf(q.options[sel[j]]); if (i >= 0) left.splice(i, 1); } });
     return left.map(plain).join(" / ");
   };
-  const hasAnswer = (q, a) => q.type === "match" || q.type === "label" ? (a || []).some(x => Array.isArray(x) ? x.length > 0 : x != null && x >= 0) : (a || []).length > 0;
+  // Жазып жауап беретін тапсырма (type: "write"): әр жолға (items[].k — қабылданатын жауаптар) оқушы сөз жазады; емле қателерін кешіреміз (wOk)
+  const hasAnswer = (q, a) => q.type === "write" ? (a || []).some(x => String(x || "").trim()) : q.type === "match" || q.type === "label" ? (a || []).some(x => Array.isArray(x) ? x.length > 0 : x != null && x >= 0) : (a || []).length > 0;
   const modTitle = id => (MODULES.find(m => m.id === id) || {}).title || id;
 
   /* ================= Icons (SVG) ================= */
@@ -231,6 +232,7 @@
    *   Сәйкестендіру: әр дұрыс сәйкестік — 1 балл.
    */
   function scorePoints(q, sel) {
+    if (q.type === "write") return q.items.reduce((a, it, k) => a + (wOk(it, (sel || [])[k]) ? 1 : 0), 0);
     if (q.type === "label") return q.zones.reduce((a, z, k) => a + (lbOk(q, sel, k) ? 1 : 0), 0);
     if (mAll(q)) return q.items.reduce((a, it, k) => a + (sel[k] || []).filter(i => itAns(it).includes(i)).length, 0);  // мұғалімнің ережесі: әр дұрыс әріпке 1 балл (қате әріп балл алмайды)
     if (q.type === "match") return q.items.reduce((a, it, k) => a + (sel[k] === it.answer ? 1 : 0), 0);
@@ -243,7 +245,7 @@
     if (w === 1) return c >= need ? 1 : 0;
     return 0;
   }
-  const maxPoints = q => q.type === "label" ? q.zones.length : mAll(q) ? q.items.reduce((a, it) => a + itAns(it).length, 0) : q.type === "match" ? q.items.length : (q.type === "multi" || q.correct.length > 1) ? 2 : 1;
+  const maxPoints = q => q.type === "label" || q.type === "write" ? (q.zones || q.items).length : mAll(q) ? q.items.reduce((a, it) => a + itAns(it).length, 0) : q.type === "match" ? q.items.length : (q.type === "multi" || q.correct.length > 1) ? 2 : 1;
   const ptsCls = (q, p) => p === maxPoints(q) ? 2 : p > 0 ? 1 : 0; // 2 — толық, 1 — жартылай, 0 — қате
 
   function grade(test) {
@@ -325,12 +327,14 @@
   function ansText(q, sel) {
     const o = QBY[q.id] || q, L = i => { const j = o.options.indexOf(q.options[i]); return j >= 0 ? LETTERS[j] || "?" : "?"; };
     sel = sel || [];
+    if (q.type === "write") return q.items.map((it, k) => String(sel[k] || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim()).join(" | ");
     if (q.type === "label") return q.zones.map((z, k) => `${k + 1}-${sel[k] != null && sel[k] >= 0 ? L(sel[k]) : "·"}`).join(" ");
     if (q.type === "match") return q.items.map((it, k) => { const v = sel[k]; const a = Array.isArray(v) ? v : v != null && v >= 0 ? [v] : [];
       return `${k + 1}-${a.length ? a.map(L).sort().join("") : "·"}`; }).join(" ");
     return sel.map(L).sort().join("");
   }
   function rightText(q) {
+    if (q.type === "write") return q.items.map(it => it.k[0]).join(" | ");
     if (q.type === "label") return q.zones.map((z, k) => `${k + 1}-${LETTERS[z.answer]}`).join(" ");
     if (q.type === "match") return q.items.map((it, k) => `${k + 1}-${itAns(it).map(i => LETTERS[i]).join("")}`).join(" ");
     return q.correct.map(i => LETTERS[i]).sort().join("");
@@ -375,10 +379,52 @@
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
   window.addEventListener("hashchange", render);
 
+  /* ---- Жабық тесттер: файл шифрланған (openssl aes-256-cbc -pbkdf2 -iter 200000 -md sha256, ішінде gzip JSON).
+     Оқушыларға көрінбейді; мұғалім аккаунты тарау бетінде құпия сөзді енгізіп ашады (браузерде ғана, сессия бойы). ---- */
+  const SECRET_TESTS = [{ id: "gen-7", module: "genetics", file: "tools/secret/genetics-exam.enc", title: "Генетика бойынша бақылау тесті" }];
+  const SECRET_KEY = "bioubt_secret_pass", secretOpen = {};
+  let secretTried = false;
+  async function secretDecrypt(file, pass) {
+    const buf = new Uint8Array(await (await fetch(file + "?t=" + Date.now(), { cache: "no-store" })).arrayBuffer());
+    if (String.fromCharCode(...buf.slice(0, 8)) !== "Salted__") throw new Error("format");
+    const enc = new TextEncoder(), base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: buf.slice(8, 16), iterations: 200000, hash: "SHA-256" }, base, 384));
+    const key = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-CBC", false, ["decrypt"]);
+    const raw = await crypto.subtle.decrypt({ name: "AES-CBC", iv: bits.slice(32, 48) }, key, buf.slice(16));  // қате құпия сөз — қате
+    return JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  }
+  function secretAdd(s, d) {
+    const ch = CHAPTERS.find(c => c.module === s.module); if (!ch || secretOpen[s.id]) return;
+    const t = d.test, im = d.images || {};
+    t.questions.forEach(q => { if (q.img) q.img = q.img.map(x => im[x] || x); QBY[q.id] = q; });
+    t.secret = true; ch.tests.push(t); CH_TESTS.push(Object.assign({ chapter: ch }, t)); secretOpen[s.id] = true;
+  }
+  async function secretUnlock(pass) {
+    let ok = 0;
+    for (const s of SECRET_TESTS) {
+      if (secretOpen[s.id]) { ok++; continue; }
+      try { secretAdd(s, await secretDecrypt(s.file, pass)); ok++; } catch (e) { /* қате құпия сөз */ }
+    }
+    try { if (ok) sessionStorage.setItem(SECRET_KEY, pass); else sessionStorage.removeItem(SECRET_KEY); } catch (e) { /* ignore */ }
+    return ok;
+  }
+  function secretCards(u, mod) {
+    if (!u || u.role !== "teacher") return "";
+    return SECRET_TESTS.filter(s => s.module === mod && !secretOpen[s.id]).map(s => `<div class="card test-card secret-card">
+      <div class="tc-top"><b>${ic("lock", 16)} ${esc(s.title)}</b><span class="tag t-multi">Тек мұғалімге</span></div>
+      <small class="muted">Шифрланған тест — оқушыларға көрінбейді. Тексеру үшін құпия сөзді енгізіңіз.</small>
+      <form class="secret-form" data-secret-form><input class="input" type="password" name="pass" autocomplete="off" placeholder="Құпия сөз" required>
+        <button class="btn btn-cta">Ашу</button></form></div>`).join("");
+  }
+
   function render() {
     const path = (location.hash || "#/").slice(1) || "/";
     const parts = path.split("/").filter(Boolean);
     const u = currentUser();
+    if (u && u.role === "teacher" && !secretTried) {  // осы сессияда бұрын ашылған болса — қайта ашамыз
+      secretTried = true; let p = null; try { p = sessionStorage.getItem(SECRET_KEY); } catch (e) { /* ignore */ }
+      if (p) secretUnlock(p).then(n => { if (n && location.hash !== "#/test") render(); });
+    }
     modalRoot.innerHTML = "";
     state.notifOpen = false;
     if (parts[0] !== "test") stopTimer();
@@ -942,11 +988,11 @@
       ${ch.tests.length > 1 ? `<p class="hint" style="margin:-4px 0 10px">${u.role === "teacher" ? "Мұғалім аккаунты: барлық тесттер ашық." : "Тесттер ретімен ашылады: алдыңғы тестті тапсырсаң, келесісі ашылады."}</p>` : ""}
       <div class="grid g-3 ch-tests">${ch.tests.map((t, k) => { const b = best(t.id), paid = k > 0 && !hasPremium(u),  // бақылау тесттері де — премиум
           open = !paid && (k === 0 || t.exam || u.role === "teacher" || u.history.some(h => h.testId === ch.tests[k - 1].id)); return `
-        <div class="card test-card ${open ? "" : "locked"} ${paid ? "paid" : ""}"><div class="tc-top"><b>${esc(t.title)}</b>${t.exam && !paid ? `<span class="tag t-context">${ic("clock", 14)} Бақылау тесті</span>` : t.exam && PREMIUM ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : b != null && !paid ? `<span class="tag t-single">Ең жақсы: ${b}</span>` : PREMIUM && k === 0 ? `<span class="tag t-single">Тегін</span>` : PREMIUM && (paid || open) ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : open ? "" : `<span class="tag">${ic("lock", 14)} Құлыптаулы</span>`}</div>
-          <small class="muted">${t.questions.length} тапсырма · бір жауапты, ${t.questions.some(q => q.type === "context") ? "контекстік, " : ""}көп жауапты${t.questions.some(q => q.type === "match") ? ", сәйкестендіру" : ""}</small>
+        <div class="card test-card ${open ? "" : "locked"} ${paid ? "paid" : ""}"><div class="tc-top"><b>${esc(t.title)}</b>${t.secret ? `<span class="tag t-multi">${ic("lock", 14)} Тек сізге көрінеді</span>` : ""}${t.exam && !paid ? `<span class="tag t-context">${ic("clock", 14)} Бақылау тесті</span>` : t.exam && PREMIUM ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : b != null && !paid ? `<span class="tag t-single">Ең жақсы: ${b}</span>` : PREMIUM && k === 0 ? `<span class="tag t-single">Тегін</span>` : PREMIUM && (paid || open) ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : open ? "" : `<span class="tag">${ic("lock", 14)} Құлыптаулы</span>`}</div>
+          <small class="muted">${t.questions.length} тапсырма · бір жауапты, ${t.questions.some(q => q.type === "context") ? "контекстік, " : ""}көп жауапты${t.questions.some(q => q.type === "match") ? ", сәйкестендіру" : ""}${t.questions.some(q => q.type === "write") ? ", жазып жауап беру" : ""}</small>
           ${paid ? `<button class="btn btn-primary btn-block" data-act="upgrade">${ic("lock", 16)} Премиум алу</button>` :
             open ? `<button class="btn btn-cta btn-block" data-act="start-ch" data-id="${t.id}">${inProgId(u) === t.id ? "Жалғастыру" : b != null ? "Қайта тапсыру" : "Бастау"}</button>` :
-            `<button class="btn btn-ghost btn-block" disabled>Алдыңғы тест тапсырылғаннан кейін ашылады</button>`}</div>`; }).join("")}</div>` : "";
+            `<button class="btn btn-ghost btn-block" disabled>Алдыңғы тест тапсырылғаннан кейін ашылады</button>`}</div>`; }).join("")}${secretCards(u, id)}</div>` : "";
     return `<a href="#/app/chapters" class="back-link">← Барлық тараулар</a>
       <div class="card chapter-head">
         <span class="m-num m-num-lg">${chNum(i)}</span>
@@ -1382,6 +1428,7 @@
   /* ---- Мұғалім: бақылау тесттерінің нәтижесі (кесте + Excel) ---- */
   function parseAns(q, str) {  // ansText-тің керісінше: «AD», «1-A 2-BD», «1-· 2-C» → таңдау индекстері (бастапқы нұсқа реті)
     const L = c => LETTERS.indexOf(c); str = str || "";
+    if (q.type === "write") return str.split(" | ");
     if (q.type !== "match" && q.type !== "label") return [...str].map(L).filter(i => i >= 0);
     const sel = [];
     str.split(" ").forEach(tok => { const m = tok.match(/^(\d+)-(.*)$/); if (!m) return; const k = +m[1] - 1, ls = [...m[2]].map(L).filter(i => i >= 0);
@@ -1693,6 +1740,7 @@
     return SQ_KEYS[sqKey(q)] || [q];
   }
   function sqAnswer(q) {
+    if (q.type === "write") return q.items.map((it, k) => `${k + 1}. ${esc(plain(it.text))} — <b>${esc(it.k[0])}</b>`).join("<br>");
     if (q.type === "label") return q.zones.map((z, k) => `${zn(z, k)} — <b>${esc(plain(q.options[z.answer]))}</b>`).join("<br>");
     if (q.type === "match") return q.items.map((it, k) => `${k + 1}. ${esc(plain(it.text))} — <b>${itAns(it).map(i => `${LETTERS[i]}. ${esc(plain(q.options[i]))}`).join(", ")}</b>`).join("<br>");
     return q.correct.map(i => `<b>${LETTERS[i]}. ${esc(plain(q.options[i]))}</b>`).join("<br>");
@@ -1744,7 +1792,7 @@
     go("#/test");
   }
 
-  const qKind = q => q.type === "label" ? "label" : mAll(q) ? "match-multi" : q.type === "match" ? "match" : q.type === "context" ? "context:" + (q.contextTitle || q.context || "") : isMulti(q) ? "multi" : "single";
+  const qKind = q => q.type === "write" ? "write" : q.type === "label" ? "label" : mAll(q) ? "match-multi" : q.type === "match" ? "match" : q.type === "context" ? "context:" + (q.contextTitle || q.context || "") : isMulti(q) ? "multi" : "single";
   function shuffleRuns(qs) {  // қатар тұрған бір түрлі сұрақтар тобын (бір жауапты, көп жауапты…) өз ішінде араластырады
     const out = [];
     for (let i = 0; i < qs.length;) { let j = i; while (j < qs.length && qKind(qs[j]) === qKind(qs[i])) j++; out.push(...shuffle(qs.slice(i, j))); i = j; }
@@ -1910,7 +1958,22 @@
             return interactive ? `<button class="ml ${cls}" data-act="pick-match" data-k="${k}" data-i="${i}" ${checked ? "disabled" : ""}>${LETTERS[i]}</button>` : `<span class="ml ${cls}">${LETTERS[i]}</span>`;
           }).join("")}</div></div>`; }).join("")}</div>`;
   }
-  const correctText = q => q.type === "label" ? q.zones.map((z, k) => `${zn(z, k)} – ${plain(q.options[z.answer])}`).join(", ")
+  // Жазып жауап беру: регистр, қазақ әріптері, бос орын/сызықша, қосарланған әріп, 1–2 әріп қатесі және жалғау («колхицинмен») кешіріледі
+  const wNorm = s => rqNorm(s || "").replace(/ /g, "").replace(/(.)\1+/g, "$1");
+  function wOk(it, v) {
+    const a = wNorm(v); if (!a) return false;
+    return it.k.some(k => { const w = wNorm(k); if (a === w) return true;
+      const tol = w.length >= 9 ? 2 : w.length >= 5 ? 1 : 0;
+      return rqDist(a, w) <= tol || (a.length > w.length && a.length - w.length <= 4 && rqDist(a.slice(0, w.length), w) <= tol); });
+  }
+  function writeHtml(q, sel, checked, interactive) {
+    sel = sel || [];
+    return `<div class="w-items">${q.items.map((it, k) => { const v = String(sel[k] || ""), ok = checked ? (wOk(it, v) ? "ok" : "bad") : "";
+      return `<div class="w-row ${ok}"><div class="w-text"><b>${k + 1}.</b> ${it.text}</div>
+        ${interactive && !checked ? `<input class="input w-inp" data-k="${k}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Жауабын жаз…" value="${esc(v)}">`
+          : `<div class="w-ans">${v.trim() ? esc(v) : `<span class="muted">жазылмаған</span>`}${ok === "bad" ? ` <span class="w-fix">→ ${esc(it.k[0])}</span>` : ""}</div>`}</div>`; }).join("")}</div>`;
+  }
+  const correctText = q => q.type === "write" ? q.items.map((it, k) => `${k + 1}–${it.k[0]}`).join(", ") : q.type === "label" ? q.zones.map((z, k) => `${zn(z, k)} – ${plain(q.options[z.answer])}`).join(", ")
     : q.type === "match" ? q.items.map((it, k) => `${k + 1}–${itAns(it).map(i => LETTERS[i]).join("")}`).join(", ") : q.correct.map(i => LETTERS[i]).join(", ");
   // Суретке белгілеу: суреттегі нөмірленген ұяшықтарға астындағы сөздерді қою (сөзді басып, сосын ұяшықты бас; компьютерде сүйреп апаруға да болады)
   function labelHtml(q, sel, checked, interactive) {
@@ -1946,7 +2009,7 @@
       $$("[data-k]", m).forEach(b => b.onclick = () => { kind = b.dataset.k; $$("[data-k]", m).forEach(x => x.classList.toggle("active", x === b)); });
       $("#rp-send", m).onclick = e => {
         e.target.disabled = true;
-        const opts = q.type === "match" ? q.items.map((it, k) => `${k + 1}. ${plain(it.text)}`).concat(q.options.map((o, j) => `${LETTERS[j]}. ${plain(o)}`))
+        const opts = q.type === "match" || q.type === "write" ? q.items.map((it, k) => `${k + 1}. ${plain(it.text)}`).concat(q.options.map((o, j) => `${LETTERS[j]}. ${plain(o)}`))
           : (q.options || []).map((o, j) => `${LETTERS[j]}. ${plain(o)}`);
         window.Cloud.report({ name: u.name || "", phone: u.phone || "", qid: String(q.id || t.title + "-" + (i + 1)), test: t.title, num: i + 1,
           q: plain(q.q).slice(0, 3000), opts: opts.join("\n").slice(0, 3000), answer: correctText(q), kind, text: $("#rp-text", m).value.trim().slice(0, 1000) })
@@ -1959,7 +2022,7 @@
   function renderTest() {
     const t = state.test, q = t.questions[t.cur], sel = t.answers[t.cur], multi = isMulti(q), checked = t.checked[t.cur];
     const answered = t.answers.filter((a, i) => hasAnswer(t.questions[i], a)).length;
-    const typeTag = q.type === "label" ? `<span class="tag t-context">Суретке белгілеу</span>` : mAll(q) ? `<span class="tag t-context">Сәйкестендіру · бірнеше әріп</span>` : q.type === "match" ? `<span class="tag t-context">Сәйкестендіру</span>` : q.type === "context" ? `<span class="tag t-context">Контекстік тапсырма</span>` :
+    const typeTag = q.type === "write" ? `<span class="tag t-context">Жазып жауап беру</span>` : q.type === "label" ? `<span class="tag t-context">Суретке белгілеу</span>` : mAll(q) ? `<span class="tag t-context">Сәйкестендіру · бірнеше әріп</span>` : q.type === "match" ? `<span class="tag t-context">Сәйкестендіру</span>` : q.type === "context" ? `<span class="tag t-context">Контекстік тапсырма</span>` :
       multi ? `<span class="tag t-multi">Бір немесе бірнеше дұрыс жауап</span>` : `<span class="tag t-single">Бір дұрыс жауап</span>`;
     const optClass = i => {
       if (!checked) return sel.includes(i) ? "sel" : "";
@@ -1985,7 +2048,7 @@
         ${contextHtml(q)}
         <div class="q-text">${q.q}</div>
         ${q.type === "label" ? "" : imgsHtml(q.img)}
-        ${q.type === "label" ? labelHtml(q, sel, checked, true) : q.type === "match" ? matchHtml(q, sel, checked, true) : `<div class="opts">${q.options.map((o, i) => `
+        ${q.type === "write" ? writeHtml(q, sel, checked, true) : q.type === "label" ? labelHtml(q, sel, checked, true) : q.type === "match" ? matchHtml(q, sel, checked, true) : `<div class="opts">${q.options.map((o, i) => `
           <button class="opt ${multi ? "multi" : "single"} ${optClass(i)}" data-act="pick" data-i="${i}" ${checked ? "disabled" : ""} aria-pressed="${sel.includes(i)}">
             <span class="letter">${LETTERS[i]}</span><span>${o}</span></button>`).join("")}
         </div>`}
@@ -2087,7 +2150,7 @@
           ${q.context && (i === 0 || t.questions[i - 1].context !== q.context) ? contextHtml(Object.assign({}, q, { _ctxOpen: false })) : ""}
           <div class="q-text">${q.q}</div>
           ${q.type === "label" ? "" : imgsHtml(q.img)}
-          ${q.type === "label" ? labelHtml(q, sel, true, false) : q.type === "match" ? matchHtml(q, sel, true, false) : `<div class="opts">${q.options.map((o, j) => `<div class="opt ${isMulti(q) ? "multi" : "single"} ${cls(j)}"><span class="letter">${LETTERS[j]}</span><span>${o}</span></div>`).join("")}</div>`}
+          ${q.type === "write" ? writeHtml(q, sel, true, false) : q.type === "label" ? labelHtml(q, sel, true, false) : q.type === "match" ? matchHtml(q, sel, true, false) : `<div class="opts">${q.options.map((o, j) => `<div class="opt ${isMulti(q) ? "multi" : "single"} ${cls(j)}"><span class="letter">${LETTERS[j]}</span><span>${o}</span></div>`).join("")}</div>`}
           ${q.explain ? `<div class="explain"><b>Түсініктеме:</b> ${q.explain}</div>` : ""}${reportBtn(u, t, i, "res")}</div>`; }).join("")}
       <div class="card" style="margin-top:8px">${rulesHtml()}</div>
     </div>`;
@@ -2281,8 +2344,19 @@
   document.addEventListener("dragover", e => { if (e.target.closest && e.target.closest("[data-drop]")) e.preventDefault(); });
   document.addEventListener("drop", e => { const z = e.target.closest && e.target.closest("[data-drop]"); if (!z) return; e.preventDefault();
     const i = e.dataTransfer.getData("text/plain"); if (i !== "") labelPut(+z.dataset.drop, +i); });
-  document.addEventListener("submit", e => { if (e.target.matches("[data-chat-form]")) { e.preventDefault(); chatSend(); } });
-  document.addEventListener("input", e => { if (e.target.id === "chat-input" && state.chat) state.chat.draft = e.target.value; });
+  document.addEventListener("submit", e => { if (e.target.matches("[data-chat-form]")) { e.preventDefault(); chatSend(); }
+    if (e.target.matches("[data-secret-form]")) {
+      e.preventDefault(); const f = e.target, b = f.querySelector("button"), pass = f.pass.value;
+      b.disabled = true; b.textContent = "Ашылуда…";
+      secretUnlock(pass).then(n => { if (n) { toast("Тест ашылды — тек сізге көрінеді"); render(); } else { toast("Құпия сөз қате"); b.disabled = false; b.textContent = "Ашу"; } });
+    } });
+  document.addEventListener("input", e => { if (e.target.id === "chat-input" && state.chat) state.chat.draft = e.target.value;
+    if (e.target.classList.contains("w-inp") && state.test) {  // жазып жауап беру: қайта салмай, жауапты сақтаймыз
+      const t = state.test, q = t.questions[t.cur], a = (t.answers[t.cur] || []).slice(); while (a.length < q.items.length) a.push("");
+      a[+e.target.dataset.k] = e.target.value; t.answers[t.cur] = a;
+      const b = $('[data-act="check"]'); if (b) b.disabled = !hasAnswer(q, a);
+    } });
+  document.addEventListener("change", e => { if (e.target.classList.contains("w-inp") && state.test) saveProgress(); });
 
   document.addEventListener("keydown", e => {
     if (!state.test || location.hash !== "#/test" || /input|textarea/i.test(e.target.tagName) || modalRoot.innerHTML) return;
@@ -2311,7 +2385,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612021004")
+    import("./cloud.js?v=202612031755")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

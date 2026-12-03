@@ -25,3 +25,19 @@ python3 -I tools/chapters/build_ubt_chapter.py . anatomy <ana t1..t6 json> /tmp/
 `anatomy-exam.enc` 2026-11-11 ашылды (Анатомия, 7-тест).
 `anatomy-zachet.enc` 2026-11-12 ашылды (Анатомия, 8-тест).
 `anatomy-zachet.enc` 2026-11-19 мұғалімнің өтінішімен қайта жабылды (сайттан алынды; ашу — жоғарыдағы жолмен, --append).
+
+## genetics-exam.enc — «Тараулық тест → Генетика», 7-тест (бақылау тесті, 152 сұрақ) — 2026-12-03
+
+Мұғалімнің өтінішімен **сайтқа шифрланған күйінде** қосылған: оқушыларға көрінбейді, мұғалім аккаунты «Генетика» тарауында
+құпия сөзді енгізіп ашады (`SECRET_TESTS`, `js/app.js`; браузерде WebCrypto арқылы ашылады, құпия сөз тек сессия бойы сақталады).
+Формат: `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256` (ішінде gzip JSON: `{test, images}` — суреттер data URI).
+146, 148 — жазып жауап беру (`type: "write"`, `items[].k` — қабылданатын жауаптар; емле қателері кешіріледі).
+
+`genetics-exam-src.enc` — бастапқы .docx + түрлендіргіш (`parse.py`, `build.py`) — tar.gz, сол құпия сөзбен:
+```sh
+mkdir -p /tmp/gen7 && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in tools/secret/genetics-exam-src.enc -pass pass:'ҚҰПИЯ_СӨЗ' | tar -xz -C /tmp/gen7
+cd /tmp/gen7 && mkdir -p x && (cd x && unzip -o -q ../g.docx) && python3 -I parse.py g.docx out/raw.json && python3 -I build.py   # → out/secret.json.gz, out/test.json, out/img/
+openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -in out/secret.json.gz -out <repo>/tools/secret/genetics-exam.enc -pass pass:'ҚҰПИЯ_СӨЗ'
+```
+Оқушыларға ашқанда: `out/img/*` → `img/chapters/gen-7/`, `out/test.json` → `build_ubt_chapter.py . genetics --append` (немесе chapters.js-ке тікелей),
+`SECRET_TESTS`-тен алып таста.
