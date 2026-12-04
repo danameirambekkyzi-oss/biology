@@ -47,8 +47,8 @@ openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -in out/secret.js
 ## anatomy-exam2.enc — «Тараулық тест → Анатомия», ana-9 («Анатомия бойынша бақылау тесті – 2», 147 сұрақ, 252 балл) — 2026-12-04
 
 gen-7 сияқты: шифрланған, тек мұғалімге (сол құпия сөз — бір енгізгенде екеуі де ашылады). 54 бір жауапты, 68 көп жауапты,
-23 сәйкестендіру (123–145), 146 — кесте түріндегі сәйкестендіру (ғалым ↔ еңбегі, 9 балл), 147 — суреттегі сандарға жазу (`type: "write"`, 7 балл).
-`anatomy-exam2-src.enc` — бастапқы .docx + `parse.py`, `build.py`, `wtest.js`, `e2e.js` (tar.gz, сол құпия сөзбен):
+23 сәйкестендіру (123–145), 146 — кесте түріндегі сәйкестендіру (ғалым ↔ еңбегі, 9 балл), 147 — суреттегі сандар ↔ жүрек бөлімдері (кесте түріндегі сәйкестендіру, 7 балл).
+`anatomy-exam2-src.enc` — бастапқы .docx + `parse.py`, `build.py`, `e2e.js` (tar.gz, сол құпия сөзбен):
 ```sh
 mkdir -p /tmp/ana9 && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in tools/secret/anatomy-exam2-src.enc -pass pass:'ҚҰПИЯ_СӨЗ' | tar -xz -C /tmp/ana9
 cd /tmp/ana9 && mkdir -p x && (cd x && unzip -o -q ../a.docx) && python3 -I parse.py a.docx out/raw.json && python3 -I build.py
