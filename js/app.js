@@ -1796,7 +1796,8 @@
   const qKind = q => q.type === "write" ? "write" : q.type === "label" ? "label" : mAll(q) ? "match-multi" : q.type === "match" ? "match" : q.type === "context" ? "context:" + (q.contextTitle || q.context || "") : isMulti(q) ? "multi" : "single";
   function shuffleRuns(qs) {  // қатар тұрған бір түрлі сұрақтар тобын (бір жауапты, көп жауапты…) өз ішінде араластырады
     const out = [];
-    for (let i = 0; i < qs.length;) { let j = i; while (j < qs.length && qKind(qs[j]) === qKind(qs[i])) j++; out.push(...shuffle(qs.slice(i, j))); i = j; }
+    const k = q => { const t = qKind(q); return /^(match|match-multi|write|label)$/.test(t) ? "m" : t; };  // сәйкестендіру/жазу/сурет бөлімі — бір топ
+    for (let i = 0; i < qs.length;) { let j = i; while (j < qs.length && k(qs[j]) === k(qs[i])) j++; out.push(...shuffle(qs.slice(i, j))); i = j; }
     return out;
   }
   function labelPut(k, i) {  // k-ұяшыққа i-сөзді қою (i жоқ болса — ұяшықты босату)
@@ -2429,7 +2430,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612041330")
+    import("./cloud.js?v=202612041359")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
