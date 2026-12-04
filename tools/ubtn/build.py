@@ -118,6 +118,11 @@ for i, t in enumerate(tests, 1):
         q["id"] = f"ubtn-{i}-q{j}"
         for k in ("img", "contextImg"):
             if k in q: q[k] = [s.replace(f"{tmp}/img/{old}", f"img/tests/ubtn-{i}").replace(f"{tmp2}/img/{old}", f"img/tests/ubtn-{i}").replace(f"{tmp3}/img/{old}", f"img/tests/ubtn-{i}") for s in q[k]]
+# 4) Мұғалімнің кейінгі түзетулері (сұрақ id-і бойынша)
+FIXID = {"ubtn-12-q10": {"correct": [2]}}  # 2026-12-04: «Жиырылғыш вакуоль тән» — Ішекқуыстылар (файлда Сегізаяқ)
+for t in tests:
+    for q in t["questions"]:
+        if q["id"] in FIXID: q.update(FIXID[q["id"]])
 for i, t in enumerate(tests, 1):
     assert len(t["questions"]) in (40, 41), (t["title"], len(t["questions"]))  # 8-, 9-нұсқа: мұғалім файлында 41 сұрақ
 folder = {"id": "ubtn", "title": "ҰБТ нұсқалары", "tests": tests}
