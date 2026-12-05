@@ -92,7 +92,7 @@ async function openSession(fbUser) {
       throw fail("Бұл аккаунт басқа құрылғыда ашылған. Бір аккаунтқа тек бір құрылғыдан кіруге болады. Құрылғыны ауыстыру үшін мұғаліммен байланысыңыз.");
     }
   }
-  F.updateDoc(userRef(fbUser.uid), { lastSeen: Date.now() }).catch(() => {});
+  F.updateDoc(userRef(fbUser.uid), { lastSeen: Date.now() }).catch(e => { try { window.dispatchEvent(new CustomEvent("cloud-save-error", { detail: (e && (e.code || e.message)) || "" })); } catch (x) { /* ignore */ } });
   return Object.assign(u, { id: fbUser.uid });
 }
 
@@ -104,7 +104,7 @@ async function doFlush() {
   const u = pending; pending = null;
   // mergeFields: әр өріс толық ауыстырылады (merge: true картадан өшірілген кілтті серверде қалдырып қоятын —
   // мысалы «Қатемен жұмыстан» алынған сұрақ бетті жаңартқанда қайта шығатын). Тізімде жоқ өрістерге (рөл, бұғат, премиум) тимейді.
-  const data = progressOnly(u);
+  const data = Object.assign(progressOnly(u), { savedAt: Date.now() });
   try { await F.setDoc(userRef(u.id), data, { mergeFields: Object.keys(data) }); }
   catch (e) { if (!pending) pending = u; try { window.dispatchEvent(new CustomEvent("cloud-save-error", { detail: (e && (e.code || e.message)) || "" })); } catch (x) { /* ignore */ } throw e; }  // жетпесе — келесі жолы қайта жібереміз
   try {
@@ -198,6 +198,14 @@ window.Cloud = {
   },
 
   // Ашық сессияны тексеру: бұғатталса немесе құрылғы ауысса — шығарып жібереді
+  // Профильдегі «Серверді тексеру»: серверге жазып, қайта оқып көреміз (қате болса — кодымен)
+  async check() {
+    const fbUser = auth.currentUser; if (!fbUser) throw fail("Сессия аяқталды. Қайта кіріңіз.");
+    if (pending) await flush();
+    await F.updateDoc(userRef(fbUser.uid), { lastSeen: Date.now() });
+    const snap = await F.getDoc(userRef(fbUser.uid)); const u = snap.data() || {};
+    return { premiumUntil: u.premiumUntil || 0, size: JSON.stringify(u).length };
+  },
   async verify() {
     const fbUser = auth.currentUser;
     if (!fbUser) throw Object.assign(fail("Сессия аяқталды. Қайта кіріңіз."), { verdict: true });

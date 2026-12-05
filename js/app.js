@@ -1422,8 +1422,8 @@
             <td>${esc(x.phone || "")}<br><small class="muted">${esc(x.email || "")}</small></td>
             <td><b>${x._m}</b> балл</td>
             <td>${x._best != null ? fmtBest(x._best) : "—"}</td>
-            <td>${(x.history || []).length}</td>
-            <td>${x.lastSeen ? fmtDate(x.lastSeen) : "—"}</td>
+            <td>${(x.history || []).length}${(() => { const kb = Math.round(JSON.stringify(x).length / 1024); return kb > 600 ? `<br><small style="color:var(--red)" title="Firestore шегі — 1024 КБ">деректер ${kb} КБ</small>` : ""; })()}</td>
+            <td>${x.lastSeen ? fmtDate(x.lastSeen) : "—"}${x.savedAt ? `<br><small class="muted">сақталды: ${fmtDate(x.savedAt)}</small>` : ""}</td>
             <td>${(x.premiumUntil || 0) > Date.now() ? `<span class="tag t-single">${fmtDate(x.premiumUntil)} дейін</span>` : `<span class="muted">Жоқ</span>`}
               <div class="t-prem">${PLANS.map(p => `<button class="btn btn-ghost btn-sm" data-act="t-premium" data-id="${x.id}" data-plan="${p.id}">+ ${esc(p.title)}</button>`).join("")}
               ${(x.premiumUntil || 0) > Date.now() ? `<button class="btn btn-outline btn-sm" data-act="t-premium" data-id="${x.id}" data-plan="off">Өшіру</button>` : ""}</div></td>
@@ -1523,6 +1523,10 @@
   function pageSettings(u) {
     const theme = store.get(THEME_KEY, "auto");
     return `<h1 class="page-title">Баптаулар / Профиль</h1><p class="page-sub">Деректеріңді өзгерт, құпия сөзді ауыстыр.</p>
+      ${CLOUD ? `<div class="card" style="margin-bottom:16px"><div class="row-between" style="margin:0;gap:12px;flex-wrap:wrap">
+        <div><b>Аккаунт:</b> ${esc(u.phone || u.email || "")} · ${hasPremium(u) ? `Премиум ${PREMIUM && u.role !== "teacher" ? fmtDate(u.premiumUntil) + " дейін" : ""}` : "Тегін режим"}
+          <br><small class="muted" id="sync-check-st">Нәтижелер серверге сақталып жатыр ма — тексеріп көр.</small></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-act="sync-check">${ic("refresh", 16)} Серверді тексеру</button></div></div>` : ""}
       <div class="grid g-2">
         <form class="card" id="profile-form">
           <h3>Профиль</h3>
@@ -1941,7 +1945,9 @@
   const inProgId = u => (state.test || loadProgress(u) || {}).testId;  // аяқталмаған тесттің id-і (карточкада «Жалғастыру»)
   function clearProgress() { const u = currentUser(); if (u) { store.del(progKey(u)); if (u.testProg) { u.testProg = ""; saveUser(u); } } }
   // Тест бастағаннан кейін аяқталған болса (басқа құрылғыда/бетте «Аяқтау» басылған) — ол сақталған прогресс ескірген
-  const finishedSince = (u, p) => p && (u.history || []).some(h => h.testId && h.testId === p.testId && (h.date || 0) >= (p.startedAt || 0));
+  const doneKey = u => "bioubt_done_" + u.id;
+  const finishedSince = (u, p) => p && ((u.history || []).some(h => h.testId && h.testId === p.testId && (h.date || 0) >= (p.startedAt || 0)) ||
+    (store.get(doneKey(u), []) || []).some(d => d && d.testId === p.testId && d.startedAt === p.startedAt));
   function loadProgress(u) {  // осы браузердегі сақталғаны мен аккаунттағысының жаңасы
     const loc = store.get(progKey(u), null);
     let local = loc && Array.isArray(loc.questions) && loc.questions.length ? loc : null;
@@ -2162,6 +2168,7 @@
     }
     state.result = { test: t, res, xp, sync: CLOUD && u && t.mode !== "demo" ? "wait" : "" };
     if (state.result.sync) { const q = store.get(unsyncKey(u), []); store.set(unsyncKey(u), (Array.isArray(q) ? q : []).concat(u.history.slice(-1)).slice(-20)); }
+    if (u && t.mode !== "demo") { const dl = store.get(doneKey(u), []); store.set(doneKey(u), (Array.isArray(dl) ? dl : []).concat([{ testId: t.testId || null, startedAt: t.startedAt }]).slice(-60)); }
     state.test = null; clearProgress();
     if (state.result.sync) { const r = state.result; syncResults(u, ok => { r.sync = ok ? "ok" : "fail"; const el = $("#sync-st"); if (el && state.result === r) el.outerHTML = syncHtml(r.sync); }); }
     if (xp) setTimeout(() => toast(`+${xp} балл`, "xp"), 300);
@@ -2287,6 +2294,9 @@
       startTest({ mode: "file", title: "Файлдан жасалған тест", questions: r.questions.slice(), instant: false }); },
     report: el => { const t = el.dataset.src === "res" ? state.result && state.result.test : state.test; if (t) reportModal(t, +el.dataset.i); },
     "t-rp-done": el => window.Cloud.deleteReport(el.dataset.id).then(() => { state.reports = (state.reports || []).filter(r => r.id !== el.dataset.id); toast("Хабарлама өшірілді"); render(); }).catch(e => toast(window.Cloud.errorText(e))),
+    "sync-check": () => { const el = $("#sync-check-st"); if (el) el.textContent = "Тексерілуде…";
+      window.Cloud.check().then(r => { if (cloudUser && r.premiumUntil !== undefined) cloudUser.premiumUntil = r.premiumUntil || 0; toast("Барлығы дұрыс: деректер серверге сақталады", "xp"); render(); })
+        .catch(e => { const t = "Сақталмады: " + ((e && (e.code || e.message)) || "белгісіз қате") + ". Осы экранның суретін мұғалімге жібер."; const x = $("#sync-check-st"); if (x) { x.textContent = t; x.style.color = "var(--red)"; } toast(t); }); },
     "t-prem-only": () => { state.tPrem = !state.tPrem; render(); },
     "t-premium": el => {
       const x = (state.students || []).find(s => s.id === el.dataset.id); if (!x) return;
@@ -2442,7 +2452,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612051115")
+    import("./cloud.js?v=202612051117")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
