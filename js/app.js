@@ -859,11 +859,20 @@
         if (!location.hash.startsWith("#/test")) render();
       }
     }).catch(e => {
+      const code = String((e && e.code) || "");
+      if (!e.verdict && /permission-denied|unauthenticated/.test(code)) e = Object.assign(new Error("Сессия ескірді. Қайта кіріңіз."), { verdict: true });  // сервер танымай қалды — ескі деректермен қалып қоймасын
       if (!e.verdict) return;  // интернет үзілсе — оқушыны шығармаймыз (тест жалғаса береді), бір минуттан кейін қайта тексереміз
       saveProgress(); cloudUser = null; state.lb = null; stopTimer(); state.test = null; state.resumeChecked = false; toast(e.message); go("#/login");
     });
   }
   setInterval(() => { if (CLOUD && cloudUser) { state.verifiedAt = 0; verifySession(); } }, 60000);
+  // Бет көп сағат ашық тұрса (планшетте күндер бойы), қайта ашылғанда жаңартамыз — премиум, жаңа тесттер, сайттың жаңа нұсқасы жетсін
+  const BOOT_AT = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || Date.now() - BOOT_AT < 6 * 3600e3 || location.hash.startsWith("#/test")) return;
+    try { saveProgress(); } catch (e) { /* ignore */ }
+    (CLOUD && window.Cloud ? window.Cloud.flush() : Promise.resolve()).finally(() => location.reload());
+  });
 
   function renderApp(u, page, arg) {
     const pages = { dashboard: pageDashboard, chapters: pageChapters, chapter: pageChapter, mock: pageMock, mistakes: pageMistakes, real: pageReal, plants: pagePlants, leaderboard: pageLeaderboard, settings: pageSettings, filetest: pageFiletest, search: pageSearch, images: pageImages };
@@ -2433,7 +2442,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612051113")
+    import("./cloud.js?v=202612051115")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
