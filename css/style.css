@@ -875,3 +875,5 @@ button.tb-opt { cursor: pointer; }
 @media (max-width: 860px) { .tb-wrap.wide .tb-bank { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .tb-wrap.wide .tb-ct { display: none; } .tb-wrap.wide .tb-cell { min-width: 64px; } .tb-wrap.wide .tb-item { min-width: 70px; } }
 @media (max-width: 600px) { .tb-wrap.wide .tb td, .tb-wrap.wide .tb th { padding: 6px; font-size: 13px; } .tb-wrap.wide .tb-cell { min-width: 52px; } }
+button.stat-card { font: inherit; color: inherit; border: 1px solid var(--line, #e4def2); }
+button.stat-card.active { border-color: var(--accent, #7c3aed); box-shadow: 0 0 0 2px rgba(124, 58, 237, .18); }

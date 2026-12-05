@@ -1381,8 +1381,9 @@
     const weekAgo = Date.now() - 7 * 864e5;
     const rows = list.map(x => Object.assign(x, { _m: monthPoints(fillUser(x)), _best: bestMock(fillUser(x)) }))
       .filter(x => !q || [x.name, x.phone, x.email, x.city, x.school].join(" ").toLowerCase().includes(q))
+      .filter(x => !state.tPrem || (x.premiumUntil || 0) > Date.now())
       .sort((a, b) => b._m - a._m);
-    const active = list.filter(x => (x.lastSeen || 0) > weekAgo).length;
+    const active = list.filter(x => (x.lastSeen || 0) > weekAgo).length, prem = list.filter(x => (x.premiumUntil || 0) > Date.now()).length;
     const leader = rows.find(x => x._m > 0);
     const reps = state.reports || [];
     return `<h1 class="page-title">Мұғалім кабинеті</h1><p class="page-sub">Барлық оқушылар, олардың баллдары мен құрылғылары.</p>
@@ -1395,9 +1396,10 @@
             <button class="btn btn-green btn-sm" data-act="t-rp-done" data-id="${esc(r.id)}">${ic("check", 16)} Шешілді (өшіру)</button></div></details>`).join("")
           : `<p class="muted" style="margin:0">Әзірге хабарлама жоқ. Оқушы тесттегі сұрақтың астындағы «Мұғалімге жіберу» батырмасын басса, хабарлама осында түседі.</p>`}
       </div>
-      <div class="grid g-3" style="margin-bottom:16px">
+      <div class="grid g-4" style="margin-bottom:16px">
         <div class="card stat-card"><span class="muted">Барлық оқушы</span><b>${list.length}</b></div>
         <div class="card stat-card"><span class="muted">Соңғы 7 күнде белсенді</span><b>${active}</b></div>
+        <button class="card stat-card ${state.tPrem ? "active" : ""}" data-act="t-prem-only" style="text-align:left;cursor:pointer"><span class="muted">Премиумы бар</span><b>${prem}</b><small class="muted">${state.tPrem ? "Тек солар көрсетілуде · барлығын көру" : "Басып, тек соларды көру"}</small></button>
         <div class="card stat-card"><span class="muted">Айдың көшбасшысы</span><b>${leader ? esc(leader.name) : "—"}</b>${leader ? `<small class="muted">${leader._m} балл</small>` : ""}</div>
       </div>
       <div class="card">
@@ -2276,6 +2278,7 @@
       startTest({ mode: "file", title: "Файлдан жасалған тест", questions: r.questions.slice(), instant: false }); },
     report: el => { const t = el.dataset.src === "res" ? state.result && state.result.test : state.test; if (t) reportModal(t, +el.dataset.i); },
     "t-rp-done": el => window.Cloud.deleteReport(el.dataset.id).then(() => { state.reports = (state.reports || []).filter(r => r.id !== el.dataset.id); toast("Хабарлама өшірілді"); render(); }).catch(e => toast(window.Cloud.errorText(e))),
+    "t-prem-only": () => { state.tPrem = !state.tPrem; render(); },
     "t-premium": el => {
       const x = (state.students || []).find(s => s.id === el.dataset.id); if (!x) return;
       const pl = PLANS.find(p => p.id === el.dataset.plan);
@@ -2430,7 +2433,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612041359")
+    import("./cloud.js?v=202612051113")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
