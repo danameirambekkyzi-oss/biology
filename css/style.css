@@ -877,3 +877,4 @@ button.tb-opt { cursor: pointer; }
 @media (max-width: 600px) { .tb-wrap.wide .tb td, .tb-wrap.wide .tb th { padding: 6px; font-size: 13px; } .tb-wrap.wide .tb-cell { min-width: 52px; } }
 button.stat-card { font: inherit; color: inherit; border: 1px solid var(--line, #e4def2); }
 button.stat-card.active { border-color: var(--accent, #7c3aed); box-shadow: 0 0 0 2px rgba(124, 58, 237, .18); }
+.tc-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
