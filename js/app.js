@@ -802,7 +802,6 @@
     { id: "chapters",    ico: "layers",    t: "Тараулық тест" },
     { id: "mock",        ico: "clipboard", t: "ҰБТ сынамасы және Нағыз ҰБТ базасы" },
     { id: "mistakes",    ico: "refresh",   t: "Қатемен жұмыс" },
-    { id: "real",        ico: "book",      t: "ҰБТ-да жиі кездесетін сұрақтар тізімі" },
     { id: "ubt26",       ico: "flag",      t: "2026 жылғы – Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар тізімі" },
     { id: "plants",      ico: "bulb",      t: "Негізгі жаттау керек ақпараттар" },
     { id: "images",      ico: "camera",    t: "Суретпен жұмыс" },
@@ -876,7 +875,7 @@
   });
 
   function renderApp(u, page, arg) {
-    const pages = { dashboard: pageDashboard, chapters: pageChapters, chapter: pageChapter, mock: pageMock, mistakes: pageMistakes, real: pageReal, ubt26: pageUbt26, plants: pagePlants, leaderboard: pageLeaderboard, settings: pageSettings, filetest: pageFiletest, search: pageSearch, images: pageImages };
+    const pages = { dashboard: pageDashboard, chapters: pageChapters, chapter: pageChapter, mock: pageMock, mistakes: pageMistakes, real: () => { setTimeout(() => go("#/app/ubt26/real"), 0); return ""; }, ubt26: pageUbt26, plants: pagePlants, leaderboard: pageLeaderboard, settings: pageSettings, filetest: pageFiletest, search: pageSearch, images: pageImages };
     if (CLOUD && u.role === "teacher") pages.teacher = pageTeacher;
     const fn = pages[page] || (CLOUD && u.role === "teacher" ? pageTeacher : pageDashboard);
     app.innerHTML = shell(u, page, fn(u, arg));
@@ -1175,6 +1174,7 @@
 
   /* ---- 2026 жылғы ҚАҢТАР, НАУРЫЗ, НАҒЫЗ ҰБТ-да келген сұрақтар (js/ubt26.js): папкалар → сұрақ-жауап ---- */
   const U26 = (window.UBT26 || []).map(x => x.src ? Object.assign({}, x, { items: window[x.src] || [] }) : x), U26_PER = 20;  // src — басқа бөлімнің сұрақтары (REAL_UBT)
+  const u26Paid = (u, part) => part > 1 && !hasPremium(u);  // мұғалім: әр папканың алғашқы 20 сұрағы тегін, қалғаны премиум
   function pageUbt26(u, arg) {
     const title = `<h1 class="page-title">2026 жылғы – Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар тізімі</h1>`;
     const [fid, part] = String(arg || "").split("-"), f = U26.find(x => x.id === fid);
@@ -1182,13 +1182,18 @@
       <div class="grid g-3">${U26.map(x => `
         <a class="card folder-card" ${x.items.length ? `href="#/app/ubt26/${x.id}"` : ""}>
           <span class="fc-ico">${ic(x.items.length ? "book" : "clock", 26)}</span>
-          <div><h3 style="margin:0 0 4px">${esc(x.title)}</h3><small class="muted">${x.items.length ? `${x.items.length} сұрақ-жауап` : "Жақында қосылады"}</small></div>
+          <div><h3 style="margin:0 0 4px">${esc(x.title)}</h3><small class="muted">${x.items.length ? `${x.items.length} сұрақ-жауап${hasPremium(u) ? "" : ` · алғашқы ${U26_PER} сұрақ тегін`}` : "Жақында қосылады"}</small></div>
         </a>`).join("")}</div>`;
     const parts = Math.ceil(f.items.length / U26_PER), k = Math.min(parts, Math.max(1, +part || 1));
     const chips = parts > 1 ? `<div class="chips rq-days u26-parts">${Array.from({ length: parts }, (_, j) => j + 1).map(j =>
-      `<a class="chip ${j === k ? "active" : ""}" href="#/app/ubt26/${f.id}-${j}">${(j - 1) * U26_PER + 1}–${Math.min(j * U26_PER, f.items.length)}</a>`).join("")}</div>` : "";
+      `<a class="chip ${u26Paid(u, j) ? "rq-paid" : ""} ${j === k ? "active" : ""}" href="#/app/ubt26/${f.id}-${j}">${u26Paid(u, j) ? ic("star", 14) + " " : ""}${(j - 1) * U26_PER + 1}–${Math.min(j * U26_PER, f.items.length)}</a>`).join("")}</div>` : "";
     const list = f.items.slice((k - 1) * U26_PER, k * U26_PER);
-    return title + `<p class="page-sub"><a href="#/app/ubt26">← Папкалар</a> · <b>${esc(f.title)}</b> · ${f.items.length} сұрақ</p>${chips}
+    const sub = `<p class="page-sub"><a href="#/app/ubt26">← Папкалар</a> · <b>${esc(f.title)}</b> · ${f.items.length} сұрақ</p>${chips}`;
+    if (u26Paid(u, k)) return title + sub + `<div class="card pl-locked"><div class="pl-lock-ico">${ic("lock", 30)}</div>
+        <h2>${(k - 1) * U26_PER + 1}–${Math.min(k * U26_PER, f.items.length)} сұрақтар — премиум</h2>
+        <p class="muted">Тегін нұсқада алғашқы ${U26_PER} сұрақ ашық. Қалған ${f.items.length - U26_PER} сұрақ премиум нұсқада ашылады.</p>
+        <button class="btn btn-cta btn-lg" data-act="upgrade">${ic("star", 18)} Премиум алу</button></div>`;
+    return title + sub + `
       <div class="grid g-2">${list.map((x, j) => `
         <div class="card qa-item"><div class="q-meta"><span class="tag">${(k - 1) * U26_PER + j + 1}</span></div>
           <p class="qa-q">${esc(x.q)}</p><div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>
@@ -2251,7 +2256,7 @@
       const msg = `Сәлеметсіз бе! Мен ${SITE} сайтында «${pl.title}» премиум тарифін (${fmtPrice(pl.price)}) Kaspi арқылы төледім. Чекті жіберемін.\nАты-жөнім: ${u ? u.name : ""}\nТелефон: ${u ? (u.phone || "") : ""}`;
       m.innerHTML = `<h3>Премиум рұқсат</h3>
         ${reason ? `<p class="muted" style="margin-top:0">${esc(reason)}</p>` : ""}
-        <ul class="pm-list"><li>Барлық папкадағы толық ҰБТ сынамалары</li><li>Әр сынаманың дұрыс жауаптары және қатемен жұмыс</li><li>Тараулық тесттердің барлығы (әр тараудағы бірінші тест тегін)</li><li>Файлдан тест жасау: конспектіңді сал — сол тақырып бойынша тест жиналады</li><li>Сұрақ іздеу чаты: сұрақты жазсаң, қай тестте тұрғанын және жауабын табады</li><li>Суретпен жұмыс: барлық суреттер (әр тараудағы бірінші сурет тегін)</li><li>Негізгі жаттау керек ақпараттар: ботаника, дәрумендер, жұқпалы аурулар, қорықтар, Қызыл кітап</li><li>Тест-1 әр папкада тегін қалады</li></ul>
+        <ul class="pm-list"><li>Барлық папкадағы толық ҰБТ сынамалары</li><li>Әр сынаманың дұрыс жауаптары және қатемен жұмыс</li><li>Тараулық тесттердің барлығы (әр тараудағы бірінші тест тегін)</li><li>Файлдан тест жасау: конспектіңді сал — сол тақырып бойынша тест жиналады</li><li>Сұрақ іздеу чаты: сұрақты жазсаң, қай тестте тұрғанын және жауабын табады</li><li>Суретпен жұмыс: барлық суреттер (әр тараудағы бірінші сурет тегін)</li><li>2026 жылғы Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар: барлық сұрақ-жауаптар (әр папкадағы алғашқы 20 сұрақ тегін)</li><li>Негізгі жаттау керек ақпараттар: ботаника, дәрумендер, жұқпалы аурулар, қорықтар, Қызыл кітап</li><li>Тест-1 әр папкада тегін қалады</li></ul>
         <div class="plans">${PLANS.map(p => `<button class="plan ${p.id === sel ? "active" : ""}" data-plan="${p.id}">
           ${p.best ? `<span class="plan-best">Тиімді</span>` : ""}<b>${esc(p.title)}</b><span class="plan-price">${fmtPrice(p.price)}</span>
           <small class="muted">${p.untilUbt ? `${fmtDate(UBT_END)} дейін` : `${p.days} күн`}</small></button>`).join("")}</div>
@@ -2476,7 +2481,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612071818")
+    import("./cloud.js?v=202612071820")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
