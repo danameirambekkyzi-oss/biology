@@ -1174,7 +1174,7 @@
   }
 
   /* ---- 2026 жылғы ҚАҢТАР, НАУРЫЗ, НАҒЫЗ ҰБТ-да келген сұрақтар (js/ubt26.js): папкалар → сұрақ-жауап ---- */
-  const U26 = window.UBT26 || [], U26_PER = 20;
+  const U26 = (window.UBT26 || []).map(x => x.src ? Object.assign({}, x, { items: window[x.src] || [] }) : x), U26_PER = 20;  // src — басқа бөлімнің сұрақтары (REAL_UBT)
   function pageUbt26(u, arg) {
     const title = `<h1 class="page-title">2026 жылғы – Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар тізімі</h1>`;
     const [fid, part] = String(arg || "").split("-"), f = U26.find(x => x.id === fid);
@@ -2476,7 +2476,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612071808")
+    import("./cloud.js?v=202612071818")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
