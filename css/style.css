@@ -878,3 +878,7 @@ button.tb-opt { cursor: pointer; }
 button.stat-card { font: inherit; color: inherit; border: 1px solid var(--line, #e4def2); }
 button.stat-card.active { border-color: var(--accent, #7c3aed); box-shadow: 0 0 0 2px rgba(124, 58, 237, .18); }
 .tc-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+/* 2026 жылғы ҰБТ сұрақтары: 1–20, 21–40 … батырмалары телефонда бір қатарға сыйсын */
+.u26-parts { gap: 6px; }
+.u26-parts .chip { padding: 7px 11px; }

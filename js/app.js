@@ -803,6 +803,7 @@
     { id: "mock",        ico: "clipboard", t: "ҰБТ сынамасы және Нағыз ҰБТ базасы" },
     { id: "mistakes",    ico: "refresh",   t: "Қатемен жұмыс" },
     { id: "real",        ico: "book",      t: "ҰБТ-да жиі кездесетін сұрақтар тізімі" },
+    { id: "ubt26",       ico: "flag",      t: "2026 жылғы – Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар тізімі" },
     { id: "plants",      ico: "bulb",      t: "Негізгі жаттау керек ақпараттар" },
     { id: "images",      ico: "camera",    t: "Суретпен жұмыс" },
     { id: "filetest",    ico: "clipboard", t: "Файлдан тест жасау" },
@@ -875,7 +876,7 @@
   });
 
   function renderApp(u, page, arg) {
-    const pages = { dashboard: pageDashboard, chapters: pageChapters, chapter: pageChapter, mock: pageMock, mistakes: pageMistakes, real: pageReal, plants: pagePlants, leaderboard: pageLeaderboard, settings: pageSettings, filetest: pageFiletest, search: pageSearch, images: pageImages };
+    const pages = { dashboard: pageDashboard, chapters: pageChapters, chapter: pageChapter, mock: pageMock, mistakes: pageMistakes, real: pageReal, ubt26: pageUbt26, plants: pagePlants, leaderboard: pageLeaderboard, settings: pageSettings, filetest: pageFiletest, search: pageSearch, images: pageImages };
     if (CLOUD && u.role === "teacher") pages.teacher = pageTeacher;
     const fn = pages[page] || (CLOUD && u.role === "teacher" ? pageTeacher : pageDashboard);
     app.innerHTML = shell(u, page, fn(u, arg));
@@ -1170,6 +1171,29 @@
       </div>
       <div class="card rq-finish"><div><h3 style="margin:0 0 4px">Жаттап болдың ба?</h3><p class="muted" style="margin:0">Батырманы бас — осы күннің сұрақтарынан ${Math.min(RQ_QUIZ, list.filter(x => x.k).length)} сұрақ беріледі. Жауабын өзің жазасың.</p></div>
         <button class="btn btn-cta btn-lg" data-act="rq-start" data-d="${day}">${ic("check", 18)} Жаттап аяқтадым</button></div>`;
+  }
+
+  /* ---- 2026 жылғы ҚАҢТАР, НАУРЫЗ, НАҒЫЗ ҰБТ-да келген сұрақтар (js/ubt26.js): папкалар → сұрақ-жауап ---- */
+  const U26 = window.UBT26 || [], U26_PER = 20;
+  function pageUbt26(u, arg) {
+    const title = `<h1 class="page-title">2026 жылғы – Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар тізімі</h1>`;
+    const [fid, part] = String(arg || "").split("-"), f = U26.find(x => x.id === fid);
+    if (!f || !f.items.length) return title + `<p class="page-sub">2026 жылғы ҰБТ-да келген сұрақтар мен олардың жауаптары. Папканы таңда.</p>
+      <div class="grid g-3">${U26.map(x => `
+        <a class="card folder-card" ${x.items.length ? `href="#/app/ubt26/${x.id}"` : ""}>
+          <span class="fc-ico">${ic(x.items.length ? "book" : "clock", 26)}</span>
+          <div><h3 style="margin:0 0 4px">${esc(x.title)}</h3><small class="muted">${x.items.length ? `${x.items.length} сұрақ-жауап` : "Жақында қосылады"}</small></div>
+        </a>`).join("")}</div>`;
+    const parts = Math.ceil(f.items.length / U26_PER), k = Math.min(parts, Math.max(1, +part || 1));
+    const chips = parts > 1 ? `<div class="chips rq-days u26-parts">${Array.from({ length: parts }, (_, j) => j + 1).map(j =>
+      `<a class="chip ${j === k ? "active" : ""}" href="#/app/ubt26/${f.id}-${j}">${(j - 1) * U26_PER + 1}–${Math.min(j * U26_PER, f.items.length)}</a>`).join("")}</div>` : "";
+    const list = f.items.slice((k - 1) * U26_PER, k * U26_PER);
+    return title + `<p class="page-sub"><a href="#/app/ubt26">← Папкалар</a> · <b>${esc(f.title)}</b> · ${f.items.length} сұрақ</p>${chips}
+      <div class="grid g-2">${list.map((x, j) => `
+        <div class="card qa-item"><div class="q-meta"><span class="tag">${(k - 1) * U26_PER + j + 1}</span></div>
+          <p class="qa-q">${esc(x.q)}</p><div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>
+          ${(x.img || []).map(s => `<img class="rq-img" src="${s}" alt="" loading="lazy">`).join("")}</div>`).join("")}
+      </div>${k < parts ? `<div style="margin-top:16px"><a class="btn btn-cta" href="#/app/ubt26/${f.id}-${k + 1}">Келесі ${U26_PER} сұрақ ${ic("arrow", 18)}</a></div>` : ""}`;
   }
 
   function rqQuizHtml(u, R) {
@@ -2452,7 +2476,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612061416")
+    import("./cloud.js?v=202612071808")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
