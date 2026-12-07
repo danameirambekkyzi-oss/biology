@@ -881,7 +881,7 @@
     app.innerHTML = shell(u, page, fn(u, arg));
     if (page === "teacher" || (!pages[page] && u.role === "teacher")) bindTeacher();
     if (page === "plants") bindPlants();
-    if (page === "real") bindReal();
+    if (page === "real" || page === "ubt26") bindReal();
     if (page === "filetest") bindFiletest();
     if (page === "search") chatFocus();
     if (CLOUD) verifySession();
@@ -1193,12 +1193,17 @@
         <h2>${(k - 1) * U26_PER + 1}–${Math.min(k * U26_PER, f.items.length)} сұрақтар — премиум</h2>
         <p class="muted">Тегін нұсқада алғашқы ${U26_PER} сұрақ ашық. Қалған ${f.items.length - U26_PER} сұрақ премиум нұсқада ашылады.</p>
         <button class="btn btn-cta btn-lg" data-act="upgrade">${ic("star", 18)} Премиум алу</button></div>`;
-    return title + sub + `
+    const key = f.id + "-" + k, R = state.rq && state.rq.u26 && state.rq.day === key ? state.rq : null;
+    if (R) return title + sub + rqQuizHtml(u, R);
+    const r = (u.realDone || {})["u26-" + key], nq = Math.min(RQ_QUIZ, list.filter(x => x.k).length);
+    return title + sub + (r ? `<div class="rq-top"><span class="tag">Соңғы нәтиже: ${r.s}/${r.n}</span></div>` : "") + `
       <div class="grid g-2">${list.map((x, j) => `
         <div class="card qa-item"><div class="q-meta"><span class="tag">${(k - 1) * U26_PER + j + 1}</span></div>
           <p class="qa-q">${esc(x.q)}</p><div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>
           ${(x.img || []).map(s => `<img class="rq-img" src="${s}" alt="" loading="lazy">`).join("")}</div>`).join("")}
-      </div>${k < parts ? `<div style="margin-top:16px"><a class="btn btn-cta" href="#/app/ubt26/${f.id}-${k + 1}">Келесі ${U26_PER} сұрақ ${ic("arrow", 18)}</a></div>` : ""}`;
+      </div>${nq ? `<div class="card rq-finish"><div><h3 style="margin:0 0 4px">Жаттап болдың ба?</h3><p class="muted" style="margin:0">Батырманы бас — осы ${list.length} сұрақтан ${nq} сұрақ беріледі. Жауабын өзің жазасың.</p></div>
+        <button class="btn btn-cta btn-lg" data-act="u26-start" data-d="${key}">${ic("check", 18)} Жаттап аяқтадым</button></div>` : ""}
+      ${k < parts ? `<div style="margin-top:16px"><a class="btn btn-ghost" href="#/app/ubt26/${f.id}-${k + 1}">Келесі ${U26_PER} сұрақ ${ic("arrow", 18)}</a></div>` : ""}`;
   }
 
   function rqQuizHtml(u, R) {
@@ -1206,12 +1211,12 @@
     if (R.i >= total) {
       const s = R.ok.filter(Boolean).length, wrong = R.qs.filter((_, j) => !R.ok[j]);
       return `<div class="card rq-result"><div class="e-ico">${ic(s === total ? "trophy" : "target", 40)}</div>
-        <h2>${R.fix ? "Қатемен жұмыс" : R.day + "-күн тесті"}: ${s}/${total}</h2>
+        <h2>${R.fix ? "Қатемен жұмыс" : R.label || R.day + "-күн тесті"}: ${s}/${total}</h2>
         <p class="muted">${s === total ? "Керемет! Барлығы дұрыс." : "Қате жауаптарыңды қайта жаттап, қатемен жұмыс жаса."}</p>
         ${wrong.length ? `<div class="rq-wrong">${wrong.map(x => `<div class="qa-item rq-w"><p class="qa-q">${esc(x.kq || x.q)}</p>
           <p class="rq-your">Сенің жауабың: <s>${esc(R.ans[R.qs.indexOf(x)] || "—")}</s></p><div class="qa-a"><b>Дұрыс жауабы:</b> ${esc(x.k[0])}</div></div>`).join("")}</div>` : ""}
         <div class="rq-btns">${wrong.length ? `<button class="btn btn-cta" data-act="rq-fix">Қатемен жұмыс (${wrong.length})</button>` : ""}
-          <button class="btn btn-primary" data-act="rq-start" data-d="${R.day}">Қайта тапсыру</button>
+          <button class="btn btn-primary" data-act="${R.u26 ? "u26-start" : "rq-start"}" data-d="${R.day}">Қайта тапсыру</button>
           <button class="btn btn-ghost" data-act="rq-back">Сұрақтарға оралу</button></div></div>`;
     }
     const x = R.qs[R.i], ok = R.ok[R.i];
@@ -2357,13 +2362,17 @@
     "pq-next": () => { const P = state.pq; if (!P) return; P.i++; P.sel = []; P.checked = false; render(); window.scrollTo(0, 0); },
     "pq-restart": () => { buildPlantQuiz(state.pq && state.pq.file); render(); },
     "rq-start": el => { rqStart(+el.dataset.d); go("#/app/real/" + el.dataset.d); window.scrollTo(0, 0); },
-    "rq-fix": () => { const R = state.rq; if (!R) return; rqStart(R.day, R.qs.filter((_, j) => !R.ok[j])); render(); window.scrollTo(0, 0); },
+    "rq-fix": () => { const R = state.rq; if (!R) return; state.rq = Object.assign({}, R, { qs: R.qs.filter((_, j) => !R.ok[j]), i: 0, ans: [], ok: [], checked: false, fix: true }); render(); window.scrollTo(0, 0); },
+    "u26-start": el => { const [fid, k] = el.dataset.d.split("-"), f = U26.find(x => x.id === fid); if (!f) return;
+      const qs = shuffle(f.items.slice((k - 1) * U26_PER, k * U26_PER).filter(x => x.k)).slice(0, RQ_QUIZ);
+      state.rq = { day: el.dataset.d, u26: true, label: `${f.title} · ${(k - 1) * U26_PER + 1}–${Math.min(k * U26_PER, f.items.length)} тесті`, qs, i: 0, ans: [], ok: [], checked: false, fix: false };
+      go("#/app/ubt26/" + el.dataset.d); window.scrollTo(0, 0); },
     "rq-back": () => { state.rq = null; render(); window.scrollTo(0, 0); },
     "rq-check": () => { const R = state.rq, inp = $("#rq-inp"); if (!R || R.checked || !inp) return;
       const v = inp.value.trim(); if (!v) { toast("Жауабын жаз"); inp.focus(); return; }
       R.ans[R.i] = v; R.ok[R.i] = rqMatch(R.qs[R.i], v); R.checked = true; render(); },
     "rq-next": () => { const R = state.rq; if (!R) return; R.i++; R.checked = false;
-      if (R.i >= R.qs.length && !R.fix) { const u = currentUser(); u.realDone = Object.assign({}, u.realDone, { ["d" + R.day]: { s: R.ok.filter(Boolean).length, n: R.qs.length, at: Date.now() } }); saveUser(u); }
+      if (R.i >= R.qs.length && !R.fix) { const u = currentUser(); u.realDone = Object.assign({}, u.realDone, { [(R.u26 ? "u26-" : "d") + R.day]: { s: R.ok.filter(Boolean).length, n: R.qs.length, at: Date.now() } }); saveUser(u); }
       render(); window.scrollTo(0, 0); },
     "scroll-to": el => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: "smooth" }); },
     "calc-step": el => { const inp = document.getElementById(el.dataset.for); inp.value = +inp.value + +el.dataset.d; updateCalc(); },
@@ -2481,7 +2490,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612071820")
+    import("./cloud.js?v=202612071822")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

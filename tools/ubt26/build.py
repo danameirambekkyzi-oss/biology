@@ -16,6 +16,9 @@ IMGFIX = {'r44_1': _fill((372, 0, 757, 82))}  # 44: грамтеріс — жо�
 items = []
 for i, (q, a, imgs) in enumerate(ns['QA'], 1):
     x = {'q': q, 'a': a}
+    if i in ns.get('K', {}):
+        k, kq = ns['K'][i]; x['k'] = k
+        if kq: x['kq'] = kq
     if imgs:
         x['img'] = []
         for k, name in enumerate(imgs, 1):
