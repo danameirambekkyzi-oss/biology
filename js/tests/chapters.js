@@ -17638,7 +17638,7 @@ window.CHAPTER_TESTS = [
        "Цитогенетикалық"
       ],
       "correct": [
-       3
+       1
       ]
      },
      {
