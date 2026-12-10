@@ -1,6 +1,6 @@
 """2026 жылғы ҰБТ сұрақтары → js/ubt26.js.
 Қолдану: python3 -I tools/ubt26/build.py <репо> <суреттер папкасы (docx-тен шығарылған r<жол>_<n>.png)>
-ҚАҢТАР: мұғалімнің «СЛИВ_ҚАҢТАР_2026.docx» файлы (кесте: сұрақ | түсіндірме), алғашқы 100 сұрақ ықшамдалған — jan_qa.py.
+ҚАҢТАР: мұғалімнің «СЛИВ_ҚАҢТАР_2026.docx» файлы (кесте: сұрақ | түсіндірме), алғашқы 300 сұрақ ықшамдалған — jan_qa.py.
 """
 import json, os, sys
 from PIL import Image
@@ -14,10 +14,12 @@ def _fill(box):
     return f
 IMGFIX = {'r44_1': _fill((372, 0, 757, 82))}  # 44: грамтеріс — жоғарғы оң жақтағы кесіліп қалған E. coli суретін алып тастау
 items = []
-for i, (q, a, imgs) in enumerate(ns['QA'], 1):
+for i, t in enumerate(ns['QA'], 1):
+    q, a, imgs = t[:3]
     x = {'q': q, 'a': a}
-    if i in ns.get('K', {}):
-        k, kq = ns['K'][i]; x['k'] = k
+    kk = ns.get('K', {}).get(i) or ((t[3], t[4] if len(t) > 4 else None) if len(t) > 3 else None)
+    if kk:
+        k, kq = kk; x['k'] = k
         if kq: x['kq'] = kq
     if imgs:
         x['img'] = []
