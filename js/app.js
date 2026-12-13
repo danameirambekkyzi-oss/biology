@@ -1416,36 +1416,23 @@
       <p class="hint">Әр тестте алған баллың (әр сұраққа 0, 1 немесе 2 балл) айлық есепке қосылады. «ҰБТ» — осы айдағы толық сынамадағы ең жоғары нәтиже.</p>`;
   }
 
-  /* Мұғалім: тізім бойынша оқушыларды табу → құрылғысын босату / топқа қосу (ХБ4, ХБ2 …) */
-  const BULK_KZ = { "ә": "а", "і": "и", "ң": "н", "ғ": "г", "ү": "у", "ұ": "у", "қ": "к", "ө": "о", "һ": "х", "ё": "е", "й": "и" };  // қазақ әрпі жоқ пернетақтамен жазса да табылсын
-  const bulkNorm = t => String(t || "").toLowerCase().replace(/[әіңғүұқөһёй]/g, c => BULK_KZ[c]).replace(/[^0-9a-zа-я]+/g, " ").trim();
-  const tGroups = u => (u && u.groupLists && typeof u.groupLists === "object") ? u.groupLists : {};  // мұғалімнің топтары: {ХБ4: "аты-жөні\n…"} — мұғалімнің өз құжатында
-  function bulkMatch(list, text) {
-    const r = { found: [], many: [], none: [] }, seen = new Set();
-    String(text || "").split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
-      const dig = line.replace(/\D/g, ""), words = bulkNorm(line).split(" ").filter(Boolean), nw = x => bulkNorm(x.name).split(" ").filter(Boolean);
-      let m = [], sure = true;
-      if (dig.length >= 10) m = list.filter(x => String(x.phone || "").replace(/\D/g, "").slice(-10) === dig.slice(-10));
-      if (!m.length && words.length >= 2) m = list.filter(x => { const w = nw(x); return w.length >= 2 && (words.every(a => w.includes(a)) || w.every(a => words.includes(a))); });  // дәл, реті басқа, әкесінің аты жоқ — екі аккаунт болса, екеуі де
-      if (!m.length && words.length === 1) { m = list.filter(x => nw(x).includes(words[0])); sure = m.length === 1; }
-      if (!m.length && words.length >= 2) { m = list.filter(x => { const w = nw(x); return w.length >= 2 && words.slice(0, 2).every(a => w.some(b => b.startsWith(a) || a.startsWith(b))); }); sure = m.length === 1; }
-      if (!m.length) r.none.push(line);
-      else if (!sure || (words.length < 2 && m.length > 1)) r.many.push({ line, names: m.map(x => `${x.name}${x.phone ? " (" + x.phone + ")" : ""}`) });
-      else { const accts = m.filter(x => !seen.has(x.id)); accts.forEach(x => seen.add(x.id)); if (accts.length) r.found.push({ line, accts }); }
-    });
-    r.ids = r.found.flatMap(f => f.accts.map(x => x.id));
-    r.dev = r.found.flatMap(f => f.accts.filter(x => x.deviceId).map(x => x.id));
-    return r;
-  }
-  function bulkReport(r) {
-    const li = a => a.map(x => `<li>${x}</li>`).join("");
-    return `<div class="t-bulk-res">
-      ${r.msg ? `<p><b style="color:var(--green)">${esc(r.msg)}</b></p>` : ""}
-      ${r.found.length ? `<p><b style="color:var(--green)">Табылды — ${r.found.length} оқушы (${r.ids.length} аккаунт):</b></p><ul>${li(r.found.map(f => f.accts.map(x =>
-        `${esc(x.name)} <small class="muted">${esc(x.phone || "")}${x.deviceId ? "" : " · құрылғысы бос"}</small>`).join("<br>") + (f.accts.length > 1 ? ` <span class="tag t-multi">${f.accts.length} аккаунт</span>` : "")))}</ul>` : ""}
-      ${r.many.length ? `<p><b style="color:var(--red)">Бірнеше оқушы табылды — нақтылаңыз (толық аты-жөні не телефоны):</b></p><ul>${li(r.many.map(x => `«${esc(x.line)}» → ${x.names.map(esc).join("; ")}`))}</ul>` : ""}
-      ${r.none.length ? `<p><b style="color:var(--red)">Табылмады — ${r.none.length}:</b></p><ul>${li(r.none.map(esc))}</ul>` : ""}
-      ${r.err ? `<p style="color:var(--red)">${esc(r.err)}</p>` : ""}</div>`;
+  /* Мұғалім: сыныптар (ХБ4, ХБ2). Оқушылардың аты-жөні кодта ашық тұрмасын — әр сөздің хэші ғана (tools/… жоқ, мұғалімнің тізімі бойынша).
+     Оқушы табылады: тізімдегі сөздер оның аты-жөнінде түгел болса немесе оның аты-жөні (кемі 2 сөз) тізімдегі жолдың ішінде болса. Екі аккаунт болса — екеуі де. */
+  const CLASS_SALT = "bioubt-grp:", CLASSES = {"ХБ4":[["А.Е.",["10uf0dmonfc","29553n6ax0q","1yqk4ooi708"]],["А.М.",["2bccntn1ah3","e0nb693mci","203n6d5q60q"]],["А.Ж.",["q8yubtqzek","1a0brjvw3cu","1qrme9784jh"]],["Д.А.",["af7tvxj2xk","rpp52bauie","29e6jh8t2wg"]],["Г.Ж.",["1bdxg1yabpb","1c08yzv4cxm","odiuoqs6cm"]],["Е.Н.",["21mwgxck9ei","hp83w8da52","1tsu4ixsrwc"]],["Е.А.",["2fknx1w4lno","1zp1hvh1h9x","q45vidjkhp","oaa3p08ldc"]],["К.М.",["2ejirno94l2","xv9x313ziq","ruva1taj9u"]],["К.Н.",["rfotrg3360","3qhp3t5ptq","266f7w4abnv"]],["Қ.Е.",["13xf8honxk7","2b26dtylb7p"]],["С.Д.",["1cxx51iltb4","23hjk70i95q","1vrxesnn7w8"]],["Ш.Е.",["whdxyp192t","2b26dtylb7p","49rp3ehb8v"]],["Э.Қ.",["1aths8gr5il","24snznygilh","dn658183q4"]],["А.Ф.",["78crel00o2","w1j6wmr2zn"]],["Ж.А.",["bang3k5bme","e0mi42ubkx","5n34vaj8xc"]],["Н.Р.",["veirxrpzjr","c4l5xpuisy","232hym9clir"]]],"ХБ2":[["А.Ұ.",["2b0tsa8dgin","ulceemkssr","15v47l6bv6b"]],["Б.Р.",["4yxsi6xu7j","1ftiewz8xlc","16d9io1f1pk"]],["Е.Г.",["1mw43l7vgvt","1gjfe7cxilv","2gkvdk3pacl"]],["Ж.І.",["yl954jlqa6","x4x02x86vq"]],["И.Н.",["2b5llz5oaid","1ayv6qr32kx","9w2353ib9c"]],["И.Ә.",["1lp30y58kth","1axiuiaioyu","23d7fk9sh24"]],["К.Н.",["1osjwp4562v","nx9kakp0qn","229f5lt2j6d"]],["К.Ұ.",["1f8zpufw0b5","1lq6ateawam","vgi15ud45s"]],["К.Д.",["5srg6rd066","1ccfe0y7ba9","jbijf46wxd"]],["М.С.",["25uj80gfvlg","kkylyngwvu","mty4vvwdex"]],["Н.Ж.",["1d3f413c981","ksrlmbwfut","1efalmn0309"]],["Н.С.",["cnjxh0qauh","kkylyngwvu","2qpsw59t2o"]],["Н.А.",["1eyo9idw0fj","2345gvahfhg"]],["О.А.",["h9xt59gs1r","gtyuqme8mu","1555yetzbky"]],["О.И.",["seis3w9ian","9i9ncdenec","w0nbj9yld1"]],["П.Л.",["p1vdmizzuf","s5fiio09v6","9syg83gzzq"]],["С.Ұ.",["25t96xe3ha9","1s7c0cpe"]],["С.М.",["20ter9v2b5f","1j839l9p1jz"]],["Т.А.",["21ae83qpp2q","a49w60j02v","1gfb0sojrif"]],["Т.А.",["ksucdrxqt3","sfifjhapmy","2gctxw91l0j"]],["Қ.А.",["12wzi6h3x9d","qkgl0ucpt7"]],["М.А.",["26yck8zyg7m","a49w60j02v"]]]};
+  const cyrb53 = (str, seed = 0) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
+  const CLASS_KZ = { "ә": "а", "і": "и", "ң": "н", "ғ": "г", "ү": "у", "ұ": "у", "қ": "к", "ө": "о", "һ": "х", "ё": "е", "й": "и" };
+  const nameHashes = t => String(t || "").toLowerCase().replace(/[әіңғүұқөһёй]/g, c => CLASS_KZ[c]).replace(/дж/g, "ж").replace(/[^0-9a-zа-я]+/g, " ").trim()
+    .split(" ").filter(Boolean).map(w => cyrb53(CLASS_SALT + w).toString(36));
+  function classMatch(list) {  // {ХБ4: {ids, miss: ["5. Г.Ж."]}}
+    const hs = list.map(x => ({ id: x.id, h: nameHashes(x.name) })), out = {};
+    Object.keys(CLASSES).forEach(n => { const r = { ids: [], miss: [] };
+      CLASSES[n].forEach(([ini, line], k) => { const m = hs.filter(x => x.h.length >= 2 && (line.every(a => x.h.includes(a)) || x.h.every(a => line.includes(a))));
+        if (m.length) m.forEach(x => { if (!r.ids.includes(x.id)) r.ids.push(x.id); }); else r.miss.push(`${k + 1}. ${ini}`); });
+      out[n] = r; });
+    return out;
   }
   /* ---- Мұғалім кабинеті ---- */
   function pageTeacher(u) {
@@ -1453,8 +1440,7 @@
     if (!list) return `<h1 class="page-title">Мұғалім кабинеті</h1><div class="card empty"><p>Оқушылар тізімі жүктелуде…</p></div>`;
     const q = (state.tq || "").toLowerCase();
     const weekAgo = Date.now() - 7 * 864e5;
-    const GL = tGroups(u), gm = {}; Object.keys(GL).forEach(n => { gm[n] = bulkMatch(list, GL[n]); });
-    if (state.tGrp && !gm[state.tGrp]) state.tGrp = "";
+    const gm = classMatch(list);
     const grp = state.tGrp ? gm[state.tGrp] : null, inGrp = id => Object.keys(gm).filter(n => gm[n].ids.includes(id));
     const rows = list.map(x => Object.assign(x, { _m: monthPoints(fillUser(x)), _best: bestMock(fillUser(x)) }))
       .filter(x => !q || [x.name, x.phone, x.email, x.city, x.school].join(" ").toLowerCase().includes(q))
@@ -1480,32 +1466,15 @@
         <button class="card stat-card ${state.tPrem ? "active" : ""}" data-act="t-prem-only" style="text-align:left;cursor:pointer"><span class="muted">Премиумы бар</span><b>${prem}</b><small class="muted">${state.tPrem ? "Тек солар көрсетілуде · барлығын көру" : "Басып, тек соларды көру"}</small></button>
         <div class="card stat-card"><span class="muted">Айдың көшбасшысы</span><b>${leader ? esc(leader.name) : "—"}</b>${leader ? `<small class="muted">${leader._m} балл</small>` : ""}</div>
       </div>
-      <div class="grid g-4 t-grp-cards" style="margin-bottom:16px">${Object.keys(GL).sort().map(n => { const g = gm[n], k = g.found.length + g.many.length + g.none.length; return `
-        <button class="card stat-card ${state.tGrp === n ? "active" : ""}" data-act="t-grp" data-g="${esc(n)}" style="text-align:left;cursor:pointer"><span class="muted">${esc(n)}</span><b>${g.found.length}</b>
-          <small class="muted">${state.tGrp === n ? "Тек осы топ көрсетілуде · барлығын көру" : `${k} оқушыдан табылғаны${g.none.length + g.many.length ? ` · ${g.none.length + g.many.length} табылмады` : ""}`}</small></button>`; }).join("")}
-        <button class="card stat-card t-grp-add" data-act="t-grp-new" style="text-align:left;cursor:pointer"><span class="muted">Жаңа топ</span><b>+</b><small class="muted">Топ қосу (мысалы ХБ4)</small></button>
+      <div class="grid g-4 t-grp-cards" style="margin-bottom:16px">${Object.keys(gm).map(n => `
+        <button class="card stat-card ${state.tGrp === n ? "active" : ""}" data-act="t-grp" data-g="${esc(n)}" style="text-align:left;cursor:pointer"><span class="muted">${esc(n)} сыныбы</span><b>${gm[n].ids.length}</b>
+          <small class="muted">${state.tGrp === n ? "Тек осы сынып көрсетілуде · барлығын көру" : "Басып, тек соларды көру"}</small></button>`).join("")}
       </div>
-      ${state.tGrpEdit ? `<div class="card t-bulk"><h3 style="margin:0 0 6px">${state.tGrpEdit.old ? "Топты өзгерту" : "Жаңа топ"}</h3>
-        <p class="muted" style="margin:0 0 10px">Топ атауын және оқушылардың аты-жөнін жазыңыз (әр жолға бір оқушы). Тізім тек сіздің аккаунтыңызда сақталады; кейін тіркелген оқушылар да өздігінен топқа кіреді.</p>
-        <input class="input" id="t-grp-name" placeholder="Топ атауы, мысалы ХБ4" value="${esc(state.tGrpEdit.name || "")}" style="max-width:260px;margin-bottom:10px">
-        <textarea class="input" id="t-grp-text" rows="8" placeholder="Аты-жөні, әр жолға бір оқушы">${esc(state.tGrpEdit.text || "")}</textarea>
-        <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-grp-cancel">Бас тарту</button><button class="btn btn-primary" data-act="t-grp-save">Сақтау</button></div></div>` : ""}
-      ${grp ? `<div class="card t-bulk t-grp-panel">
-        <div class="row-between" style="margin:0 0 8px"><h3 style="margin:0">${esc(state.tGrp)} — ${grp.found.length} оқушы${grp.ids.length !== grp.found.length ? ` (${grp.ids.length} аккаунт)` : ""}</h3>
-          <button class="btn btn-ghost btn-sm" data-act="t-grp" data-g="${esc(state.tGrp)}">Барлық оқушыларға қайту</button></div>
-        <div class="btn-row t-bulk-btns">
-          ${(() => { const d = list.filter(x => grp.ids.includes(x.id) && x.deviceId).length; return d ? `<button class="btn btn-primary" data-act="t-grp-dev">Барлығының құрылғысын босату (${d})</button>` : `<span class="muted">Бұл топтағы барлық құрылғы бос.</span>`; })()}
-          <button class="btn btn-ghost" data-act="t-grp-edit">Тізімді өзгерту</button><button class="btn btn-outline" data-act="t-grp-del">Топты өшіру</button></div>
-        ${grp.many.length || grp.none.length ? bulkReport({ found: [], many: grp.many, none: grp.none, ids: [] }) : `<p class="muted" style="margin:10px 0 0">Тізімдегі оқушылардың бәрі табылды.</p>`}
+      ${grp ? `<div class="card t-grp-panel">
+        <div class="row-between" style="margin:0 0 8px"><h3 style="margin:0">${esc(state.tGrp)} сыныбы — ${grp.ids.length} аккаунт</h3>
+          ${(() => { const d = list.filter(x => grp.ids.includes(x.id) && x.deviceId).length; return d ? `<button class="btn btn-primary" data-act="t-grp-dev">Барлығының құрылғысын босату (${d})</button>` : `<span class="muted">Барлық құрылғы бос</span>`; })()}</div>
+        ${grp.miss.length ? `<p style="margin:6px 0 0"><b style="color:var(--red)">Табылмады — ${grp.miss.length}</b> <small class="muted">(тізімдегі реті мен аты-жөнінің бас әріптері)</small>: ${grp.miss.map(esc).join(", ")}</p>` : `<p class="muted" style="margin:6px 0 0">Тізімдегі оқушылардың бәрі табылды.</p>`}
       </div>` : ""}
-      <div class="card t-bulk">
-        <h3 style="margin:0 0 6px">${ic("refresh", 18)} Тізім бойынша бірнеше оқушының құрылғысын босату</h3>
-        <p class="muted" style="margin:0 0 10px">Әр жолға бір оқушының аты-жөнін (немесе телефон нөмірін) жазыңыз, сосын «Тексеру» басыңыз. Бір оқушының екі аккаунты болса, екеуі де алынады.</p>
-        <textarea class="input" id="t-bulk-text" rows="5" placeholder="Мысалы:&#10;Айгерім Серікова&#10;Нұрлан Абаев&#10;+7 701 123 45 67">${esc(state.tBulkText || "")}</textarea>
-        <div class="btn-row t-bulk-btns" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-bulk-check">Тексеру</button>
-          ${state.tBulk && state.tBulk.dev.length ? `<button class="btn btn-primary" data-act="t-bulk-go">Құрылғысын босату (${state.tBulk.dev.length})</button>` : ""}</div>
-        ${state.tBulk ? bulkReport(state.tBulk) : ""}
-      </div>
       <div class="card">
         <div class="row-between" style="margin:0 0 12px"><input class="input" id="t-search" placeholder="Аты, нөмірі, мектебі бойынша іздеу" value="${esc(state.tq || "")}" style="max-width:360px">
           <button class="btn btn-ghost btn-sm" data-act="t-reload">${ic("refresh", 16)} Жаңарту</button></div>
@@ -2380,36 +2349,13 @@
       saveUser(u); toast("Прогресс тазаланды"); render();
     }),
     "t-reload": () => { state.students = null; render(); },
-    "t-bulk-check": () => { const t = $("#t-bulk-text"); state.tBulkText = t ? t.value : ""; state.tBulk = bulkMatch(state.students || [], state.tBulkText); render(); },
-    "t-grp": el => { const g = el.dataset.g || ""; state.tGrp = state.tGrp === g ? "" : g; state.tGrpEdit = null; render(); },
-    "t-grp-new": () => { state.tGrpEdit = { name: "", text: "" }; render(); },
-    "t-grp-edit": () => { const GL = tGroups(currentUser()); state.tGrpEdit = { old: state.tGrp, name: state.tGrp, text: GL[state.tGrp] || "" }; render(); },
-    "t-grp-cancel": () => { state.tGrpEdit = null; render(); },
-    "t-grp-save": () => { const u = currentUser(), e = state.tGrpEdit || {}, name = (($("#t-grp-name") || {}).value || "").trim().slice(0, 40), text = (($("#t-grp-text") || {}).value || "").trim();
-      if (!name) { toast("Топ атауын жазыңыз, мысалы ХБ4"); return; }
-      if (!text) { toast("Оқушылардың аты-жөнін жазыңыз"); return; }
-      const GL = Object.assign({}, tGroups(u)); if (e.old && e.old !== name) delete GL[e.old];
-      if (!e.old && GL[name]) { toast(`«${name}» тобы бұрыннан бар`); return; }
-      GL[name] = text.slice(0, 20000);
-      window.Cloud.setGroupLists(GL).then(() => { u.groupLists = GL; state.tGrpEdit = null; state.tGrp = name; toast(`«${name}» тобы сақталды`); render(); }).catch(err => toast(window.Cloud.errorText(err))); },
-    "t-grp-del": () => { const u = currentUser(), n = state.tGrp; if (!n) return;
-      confirmModal("Топты өшіру", `«${esc(n)}» тобы өшіріледі (оқушылардың аккаунттарына ештеңе болмайды). Жалғастырасыз ба?`, "Өшіру", () => {
-        const GL = Object.assign({}, tGroups(u)); delete GL[n];
-        window.Cloud.setGroupLists(GL).then(() => { u.groupLists = GL; state.tGrp = ""; toast("Топ өшірілді"); render(); }).catch(err => toast(window.Cloud.errorText(err))); }); },
-    "t-grp-dev": () => { const n = state.tGrp, GL = tGroups(currentUser()); if (!n || !GL[n]) return;
-      const r = bulkMatch(state.students || [], GL[n]); state.tBulk = null;
-      const ids = (state.students || []).filter(x => r.ids.includes(x.id) && x.deviceId).map(x => x.id); if (!ids.length) return;
-      confirmModal("Құрылғыларды босату", `«${esc(n)}» тобындағы ${ids.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
+    "t-grp": el => { const g = el.dataset.g || ""; state.tGrp = state.tGrp === g ? "" : g; render(); },
+    "t-grp-dev": () => { const n = state.tGrp; if (!n || !CLASSES[n]) return;
+      const r = classMatch(state.students || [])[n], ids = (state.students || []).filter(x => r.ids.includes(x.id) && x.deviceId).map(x => x.id); if (!ids.length) return;
+      confirmModal("Құрылғыларды босату", `${esc(n)} сыныбындағы ${ids.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
         let done = 0; const fail = [];
         for (const id of ids) { try { await window.Cloud.resetDevice(id); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
         toast(`${done} аккаунттың құрылғысы босатылды${fail.length ? " · босатылмады: " + fail.join(", ") : ""}`); state.students = null; render(); }); },
-    "t-bulk-go": () => { const r = state.tBulk; if (!r || !r.dev.length) return;
-      confirmModal("Құрылғыларды босату", `${r.dev.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
-        let done = 0; const fail = [];
-        for (const id of r.dev) { try { await window.Cloud.resetDevice(id); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
-        toast(`${done} аккаунттың құрылғысы босатылды`);
-        state.tBulk = Object.assign({}, r, { dev: [], msg: `${done} аккаунттың құрылғысы босатылды`, err: fail.length ? "Босатылмады: " + fail.join(", ") : "" });
-        state.students = null; render(); }); },
     "t-ex-xls": el => examXls(el.dataset.id),
     "t-ex": el => { state.exId = el.dataset.id; render(); },
     "ft-size": el => { state.ft.size = +el.dataset.n; state.ft.res = null; render(); },
@@ -2581,7 +2527,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612131201")
+    import("./cloud.js?v=202612131210")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
