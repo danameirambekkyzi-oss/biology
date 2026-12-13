@@ -1419,7 +1419,7 @@
   /* Мұғалім: тізім бойынша оқушыларды табу → құрылғысын босату / топқа қосу (ХБ4, ХБ2 …) */
   const BULK_KZ = { "ә": "а", "і": "и", "ң": "н", "ғ": "г", "ү": "у", "ұ": "у", "қ": "к", "ө": "о", "һ": "х", "ё": "е", "й": "и" };  // қазақ әрпі жоқ пернетақтамен жазса да табылсын
   const bulkNorm = t => String(t || "").toLowerCase().replace(/[әіңғүұқөһёй]/g, c => BULK_KZ[c]).replace(/[^0-9a-zа-я]+/g, " ").trim();
-  const grpOf = x => String(x.group || "").trim();
+  const tGroups = u => (u && u.groupLists && typeof u.groupLists === "object") ? u.groupLists : {};  // мұғалімнің топтары: {ХБ4: "аты-жөні\n…"} — мұғалімнің өз құжатында
   function bulkMatch(list, text) {
     const r = { found: [], many: [], none: [] }, seen = new Set();
     String(text || "").split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
@@ -1442,7 +1442,7 @@
     return `<div class="t-bulk-res">
       ${r.msg ? `<p><b style="color:var(--green)">${esc(r.msg)}</b></p>` : ""}
       ${r.found.length ? `<p><b style="color:var(--green)">Табылды — ${r.found.length} оқушы (${r.ids.length} аккаунт):</b></p><ul>${li(r.found.map(f => f.accts.map(x =>
-        `${esc(x.name)} <small class="muted">${esc(x.phone || "")}${grpOf(x) ? " · " + esc(grpOf(x)) : ""}${x.deviceId ? "" : " · құрылғысы бос"}</small>`).join("<br>") + (f.accts.length > 1 ? ` <span class="tag t-multi">${f.accts.length} аккаунт</span>` : "")))}</ul>` : ""}
+        `${esc(x.name)} <small class="muted">${esc(x.phone || "")}${x.deviceId ? "" : " · құрылғысы бос"}</small>`).join("<br>") + (f.accts.length > 1 ? ` <span class="tag t-multi">${f.accts.length} аккаунт</span>` : "")))}</ul>` : ""}
       ${r.many.length ? `<p><b style="color:var(--red)">Бірнеше оқушы табылды — нақтылаңыз (толық аты-жөні не телефоны):</b></p><ul>${li(r.many.map(x => `«${esc(x.line)}» → ${x.names.map(esc).join("; ")}`))}</ul>` : ""}
       ${r.none.length ? `<p><b style="color:var(--red)">Табылмады — ${r.none.length}:</b></p><ul>${li(r.none.map(esc))}</ul>` : ""}
       ${r.err ? `<p style="color:var(--red)">${esc(r.err)}</p>` : ""}</div>`;
@@ -1453,10 +1453,13 @@
     if (!list) return `<h1 class="page-title">Мұғалім кабинеті</h1><div class="card empty"><p>Оқушылар тізімі жүктелуде…</p></div>`;
     const q = (state.tq || "").toLowerCase();
     const weekAgo = Date.now() - 7 * 864e5;
+    const GL = tGroups(u), gm = {}; Object.keys(GL).forEach(n => { gm[n] = bulkMatch(list, GL[n]); });
+    if (state.tGrp && !gm[state.tGrp]) state.tGrp = "";
+    const grp = state.tGrp ? gm[state.tGrp] : null, inGrp = id => Object.keys(gm).filter(n => gm[n].ids.includes(id));
     const rows = list.map(x => Object.assign(x, { _m: monthPoints(fillUser(x)), _best: bestMock(fillUser(x)) }))
       .filter(x => !q || [x.name, x.phone, x.email, x.city, x.school].join(" ").toLowerCase().includes(q))
       .filter(x => !state.tPrem || (x.premiumUntil || 0) > Date.now())
-      .filter(x => !state.tGrp || grpOf(x) === state.tGrp)
+      .filter(x => !grp || grp.ids.includes(x.id))
       .sort((a, b) => b._m - a._m);
     const active = list.filter(x => (x.lastSeen || 0) > weekAgo).length, prem = list.filter(x => (x.premiumUntil || 0) > Date.now()).length;
     const leader = rows.find(x => x._m > 0);
@@ -1477,26 +1480,40 @@
         <button class="card stat-card ${state.tPrem ? "active" : ""}" data-act="t-prem-only" style="text-align:left;cursor:pointer"><span class="muted">Премиумы бар</span><b>${prem}</b><small class="muted">${state.tPrem ? "Тек солар көрсетілуде · барлығын көру" : "Басып, тек соларды көру"}</small></button>
         <div class="card stat-card"><span class="muted">Айдың көшбасшысы</span><b>${leader ? esc(leader.name) : "—"}</b>${leader ? `<small class="muted">${leader._m} балл</small>` : ""}</div>
       </div>
+      <div class="grid g-4 t-grp-cards" style="margin-bottom:16px">${Object.keys(GL).sort().map(n => { const g = gm[n], k = g.found.length + g.many.length + g.none.length; return `
+        <button class="card stat-card ${state.tGrp === n ? "active" : ""}" data-act="t-grp" data-g="${esc(n)}" style="text-align:left;cursor:pointer"><span class="muted">${esc(n)}</span><b>${g.found.length}</b>
+          <small class="muted">${state.tGrp === n ? "Тек осы топ көрсетілуде · барлығын көру" : `${k} оқушыдан табылғаны${g.none.length + g.many.length ? ` · ${g.none.length + g.many.length} табылмады` : ""}`}</small></button>`; }).join("")}
+        <button class="card stat-card t-grp-add" data-act="t-grp-new" style="text-align:left;cursor:pointer"><span class="muted">Жаңа топ</span><b>+</b><small class="muted">Топ қосу (мысалы ХБ4)</small></button>
+      </div>
+      ${state.tGrpEdit ? `<div class="card t-bulk"><h3 style="margin:0 0 6px">${state.tGrpEdit.old ? "Топты өзгерту" : "Жаңа топ"}</h3>
+        <p class="muted" style="margin:0 0 10px">Топ атауын және оқушылардың аты-жөнін жазыңыз (әр жолға бір оқушы). Тізім тек сіздің аккаунтыңызда сақталады; кейін тіркелген оқушылар да өздігінен топқа кіреді.</p>
+        <input class="input" id="t-grp-name" placeholder="Топ атауы, мысалы ХБ4" value="${esc(state.tGrpEdit.name || "")}" style="max-width:260px;margin-bottom:10px">
+        <textarea class="input" id="t-grp-text" rows="8" placeholder="Аты-жөні, әр жолға бір оқушы">${esc(state.tGrpEdit.text || "")}</textarea>
+        <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-grp-cancel">Бас тарту</button><button class="btn btn-primary" data-act="t-grp-save">Сақтау</button></div></div>` : ""}
+      ${grp ? `<div class="card t-bulk t-grp-panel">
+        <div class="row-between" style="margin:0 0 8px"><h3 style="margin:0">${esc(state.tGrp)} — ${grp.found.length} оқушы${grp.ids.length !== grp.found.length ? ` (${grp.ids.length} аккаунт)` : ""}</h3>
+          <button class="btn btn-ghost btn-sm" data-act="t-grp" data-g="${esc(state.tGrp)}">Барлық оқушыларға қайту</button></div>
+        <div class="btn-row t-bulk-btns">
+          ${(() => { const d = list.filter(x => grp.ids.includes(x.id) && x.deviceId).length; return d ? `<button class="btn btn-primary" data-act="t-grp-dev">Барлығының құрылғысын босату (${d})</button>` : `<span class="muted">Бұл топтағы барлық құрылғы бос.</span>`; })()}
+          <button class="btn btn-ghost" data-act="t-grp-edit">Тізімді өзгерту</button><button class="btn btn-outline" data-act="t-grp-del">Топты өшіру</button></div>
+        ${grp.many.length || grp.none.length ? bulkReport({ found: [], many: grp.many, none: grp.none, ids: [] }) : `<p class="muted" style="margin:10px 0 0">Тізімдегі оқушылардың бәрі табылды.</p>`}
+      </div>` : ""}
       <div class="card t-bulk">
-        <h3 style="margin:0 0 6px">${ic("clipboard", 18)} Тізім бойынша: топқа қосу және құрылғыны босату</h3>
+        <h3 style="margin:0 0 6px">${ic("refresh", 18)} Тізім бойынша бірнеше оқушының құрылғысын босату</h3>
         <p class="muted" style="margin:0 0 10px">Әр жолға бір оқушының аты-жөнін (немесе телефон нөмірін) жазыңыз, сосын «Тексеру» басыңыз. Бір оқушының екі аккаунты болса, екеуі де алынады.</p>
         <textarea class="input" id="t-bulk-text" rows="5" placeholder="Мысалы:&#10;Айгерім Серікова&#10;Нұрлан Абаев&#10;+7 701 123 45 67">${esc(state.tBulkText || "")}</textarea>
         <div class="btn-row t-bulk-btns" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-bulk-check">Тексеру</button>
-          ${state.tBulk && state.tBulk.ids.length ? `<input class="input" id="t-bulk-grp" placeholder="Топ атауы, мысалы ХБ4" value="${esc(state.tBulkGrp || "")}">
-          <button class="btn btn-primary" data-act="t-bulk-grp">Топқа қосу (${state.tBulk.ids.length})</button>
-          ${state.tBulk.dev.length ? `<button class="btn btn-ghost" data-act="t-bulk-go">Құрылғысын босату (${state.tBulk.dev.length})</button>` : ""}` : ""}</div>
+          ${state.tBulk && state.tBulk.dev.length ? `<button class="btn btn-primary" data-act="t-bulk-go">Құрылғысын босату (${state.tBulk.dev.length})</button>` : ""}</div>
         ${state.tBulk ? bulkReport(state.tBulk) : ""}
       </div>
       <div class="card">
-        ${(() => { const g = [...new Set(list.map(grpOf).filter(Boolean))].sort(); return g.length ? `<div class="chips t-grps" style="margin:0 0 12px"><button class="chip ${state.tGrp ? "" : "active"}" data-act="t-grp" data-g="">Барлығы (${list.length})</button>${g.map(n =>
-          `<button class="chip ${state.tGrp === n ? "active" : ""}" data-act="t-grp" data-g="${esc(n)}">${esc(n)} (${list.filter(x => grpOf(x) === n).length})</button>`).join("")}</div>` : ""; })()}
         <div class="row-between" style="margin:0 0 12px"><input class="input" id="t-search" placeholder="Аты, нөмірі, мектебі бойынша іздеу" value="${esc(state.tq || "")}" style="max-width:360px">
           <button class="btn btn-ghost btn-sm" data-act="t-reload">${ic("refresh", 16)} Жаңарту</button></div>
         <div class="t-table-wrap"><table class="t-table"><thead><tr>
           <th>#</th><th>Оқушы</th><th>Байланыс</th><th>Осы ай</th><th>ҰБТ (ай)</th><th>Тест</th><th>Соңғы кіру</th><th>Премиум</th><th>Құрылғы</th><th></th></tr></thead><tbody>
           ${rows.map((x, i) => `<tr class="${x.blocked ? "blocked" : ""}">
             <td>${i + 1}</td>
-            <td><b>${esc(x.name)}</b>${grpOf(x) ? ` <span class="tag t-single">${esc(grpOf(x))}</span>` : ""}<br><small class="muted">${esc([x.city, x.school].filter(Boolean).join(" · ") || "—")}</small></td>
+            <td><b>${esc(x.name)}</b>${inGrp(x.id).map(n => ` <span class="tag t-single">${esc(n)}</span>`).join("")}<br><small class="muted">${esc([x.city, x.school].filter(Boolean).join(" · ") || "—")}</small></td>
             <td>${esc(x.phone || "")}<br><small class="muted">${esc(x.email || "")}</small></td>
             <td><b>${x._m}</b> балл</td>
             <td>${x._best != null ? fmtBest(x._best) : "—"}</td>
@@ -2364,16 +2381,28 @@
     }),
     "t-reload": () => { state.students = null; render(); },
     "t-bulk-check": () => { const t = $("#t-bulk-text"); state.tBulkText = t ? t.value : ""; state.tBulk = bulkMatch(state.students || [], state.tBulkText); render(); },
-    "t-grp": el => { state.tGrp = el.dataset.g || ""; render(); },
-    "t-bulk-grp": () => { const r = state.tBulk, g = (($("#t-bulk-grp") || {}).value || "").trim(); if (!r || !r.ids.length) return;
-      if (!g) { toast("Топ атауын жазыңыз, мысалы ХБ4"); return; }
-      state.tBulkGrp = g;
-      confirmModal("Топқа қосу", `${r.ids.length} аккаунт «${esc(g)}» тобына қосылады. Жалғастырасыз ба?`, "Қосу", async () => {
+    "t-grp": el => { const g = el.dataset.g || ""; state.tGrp = state.tGrp === g ? "" : g; state.tGrpEdit = null; render(); },
+    "t-grp-new": () => { state.tGrpEdit = { name: "", text: "" }; render(); },
+    "t-grp-edit": () => { const GL = tGroups(currentUser()); state.tGrpEdit = { old: state.tGrp, name: state.tGrp, text: GL[state.tGrp] || "" }; render(); },
+    "t-grp-cancel": () => { state.tGrpEdit = null; render(); },
+    "t-grp-save": () => { const u = currentUser(), e = state.tGrpEdit || {}, name = (($("#t-grp-name") || {}).value || "").trim().slice(0, 40), text = (($("#t-grp-text") || {}).value || "").trim();
+      if (!name) { toast("Топ атауын жазыңыз, мысалы ХБ4"); return; }
+      if (!text) { toast("Оқушылардың аты-жөнін жазыңыз"); return; }
+      const GL = Object.assign({}, tGroups(u)); if (e.old && e.old !== name) delete GL[e.old];
+      if (!e.old && GL[name]) { toast(`«${name}» тобы бұрыннан бар`); return; }
+      GL[name] = text.slice(0, 20000);
+      window.Cloud.setGroupLists(GL).then(() => { u.groupLists = GL; state.tGrpEdit = null; state.tGrp = name; toast(`«${name}» тобы сақталды`); render(); }).catch(err => toast(window.Cloud.errorText(err))); },
+    "t-grp-del": () => { const u = currentUser(), n = state.tGrp; if (!n) return;
+      confirmModal("Топты өшіру", `«${esc(n)}» тобы өшіріледі (оқушылардың аккаунттарына ештеңе болмайды). Жалғастырасыз ба?`, "Өшіру", () => {
+        const GL = Object.assign({}, tGroups(u)); delete GL[n];
+        window.Cloud.setGroupLists(GL).then(() => { u.groupLists = GL; state.tGrp = ""; toast("Топ өшірілді"); render(); }).catch(err => toast(window.Cloud.errorText(err))); }); },
+    "t-grp-dev": () => { const n = state.tGrp, GL = tGroups(currentUser()); if (!n || !GL[n]) return;
+      const r = bulkMatch(state.students || [], GL[n]); state.tBulk = null;
+      const ids = (state.students || []).filter(x => r.ids.includes(x.id) && x.deviceId).map(x => x.id); if (!ids.length) return;
+      confirmModal("Құрылғыларды босату", `«${esc(n)}» тобындағы ${ids.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
         let done = 0; const fail = [];
-        for (const id of r.ids) { try { await window.Cloud.setGroup(id, g); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
-        toast(`${done} аккаунт «${g}» тобына қосылды`);
-        state.tBulk = Object.assign({}, r, { msg: `${done} аккаунт «${g}» тобына қосылды`, err: fail.length ? "Қосылмады: " + fail.join(", ") : "" });
-        state.tGrp = g; state.students = null; render(); }); },
+        for (const id of ids) { try { await window.Cloud.resetDevice(id); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
+        toast(`${done} аккаунттың құрылғысы босатылды${fail.length ? " · босатылмады: " + fail.join(", ") : ""}`); state.students = null; render(); }); },
     "t-bulk-go": () => { const r = state.tBulk; if (!r || !r.dev.length) return;
       confirmModal("Құрылғыларды босату", `${r.dev.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
         let done = 0; const fail = [];
@@ -2552,7 +2581,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612131158")
+    import("./cloud.js?v=202612131201")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

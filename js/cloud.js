@@ -66,7 +66,7 @@ const userRef = uid => F.doc(fs, "users", uid);
 const strip = u => { const o = Object.assign({}, u); delete o.pass; return o; };
 // Оқушы өзі өзгерте алмайтын өрістер (оларды тек мұғалім өзгертеді) — сақтағанда жіберілмейді
 const progressOnly = u => {
-  const o = strip(u); ["id", "role", "blocked", "deviceId", "deviceFp", "device", "deviceAt", "premiumUntil", "premium", "group"].forEach(k => delete o[k]);
+  const o = strip(u); ["id", "role", "blocked", "deviceId", "deviceFp", "device", "deviceAt", "premiumUntil", "premium", "group", "groupLists"].forEach(k => delete o[k]);
   // Firestore бос кілтті қабылдамайды — сақтамас бұрын тазалау
   ["solved", "mistakes", "modulesTried", "activity"].forEach(k => { if (o[k]) { o[k] = Object.assign({}, o[k]); delete o[k][""]; } });
   return o;
@@ -243,7 +243,8 @@ window.Cloud = {
   // Мұғалім кабинетінен: оқушының email-іне құпия сөзді жаңарту сілтемесін жіберу
   async sendReset(email) { try { await A.sendPasswordResetEmail(auth, email); } catch (e) { throw fail(msg(e)); } },
   async resetDevice(uid) { await F.updateDoc(userRef(uid), { deviceId: "", deviceFp: "", device: "", deviceAt: null }); },
-  async setGroup(uid, group) { await F.updateDoc(userRef(uid), { group: String(group || "").slice(0, 40) }); },  // мұғалім: оқушыны топқа (ХБ4, ХБ2 …) қосу
+  // Мұғалім: топтары (ХБ4, ХБ2 …) — аты-жөні тізімі мұғалімнің өз құжатында, тек мұғалімге көрінеді
+  async setGroupLists(lists) { const uid = auth.currentUser && auth.currentUser.uid; if (!uid) throw fail("Сессия аяқталды. Қайта кіріңіз."); await F.updateDoc(userRef(uid), { groupLists: lists }); },
   async setBlocked(uid, blocked) { await F.updateDoc(userRef(uid), { blocked }); },
   async setPremium(uid, until) { await F.updateDoc(userRef(uid), { premiumUntil: until || 0, premiumSetAt: Date.now() }); }
 };
