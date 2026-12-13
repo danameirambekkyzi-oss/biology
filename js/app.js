@@ -1416,33 +1416,33 @@
       <p class="hint">Әр тестте алған баллың (әр сұраққа 0, 1 немесе 2 балл) айлық есепке қосылады. «ҰБТ» — осы айдағы толық сынамадағы ең жоғары нәтиже.</p>`;
   }
 
-  /* Мұғалім: тізім бойынша бірнеше оқушының құрылғысын босату */
+  /* Мұғалім: тізім бойынша оқушыларды табу → құрылғысын босату / топқа қосу (ХБ4, ХБ2 …) */
   const BULK_KZ = { "ә": "а", "і": "и", "ң": "н", "ғ": "г", "ү": "у", "ұ": "у", "қ": "к", "ө": "о", "һ": "х", "ё": "е", "й": "и" };  // қазақ әрпі жоқ пернетақтамен жазса да табылсын
   const bulkNorm = t => String(t || "").toLowerCase().replace(/[әіңғүұқөһёй]/g, c => BULK_KZ[c]).replace(/[^0-9a-zа-я]+/g, " ").trim();
+  const grpOf = x => String(x.group || "").trim();
   function bulkMatch(list, text) {
-    const r = { ok: [], free: [], many: [], none: [] }, seen = new Set();
+    const r = { found: [], many: [], none: [] }, seen = new Set();
     String(text || "").split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
-      const dig = line.replace(/\D/g, ""), words = bulkNorm(line).split(" ").filter(Boolean);
-      let m = dig.length >= 10 ? list.filter(x => String(x.phone || "").replace(/\D/g, "").slice(-10) === dig.slice(-10)) : [];
-      if (!m.length && words.length) {
-        const nw = x => bulkNorm(x.name).split(" ");
-        m = list.filter(x => bulkNorm(x.name) === words.join(" "));
-        if (!m.length) m = list.filter(x => { const w = nw(x); return words.every(a => w.includes(a)); });
-        if (!m.length) m = list.filter(x => { const w = nw(x); return words.every(a => w.some(b => b.startsWith(a) || a.startsWith(b))); });
-      }
+      const dig = line.replace(/\D/g, ""), words = bulkNorm(line).split(" ").filter(Boolean), nw = x => bulkNorm(x.name).split(" ").filter(Boolean);
+      let m = [], sure = true;
+      if (dig.length >= 10) m = list.filter(x => String(x.phone || "").replace(/\D/g, "").slice(-10) === dig.slice(-10));
+      if (!m.length && words.length >= 2) m = list.filter(x => { const w = nw(x); return w.length >= 2 && (words.every(a => w.includes(a)) || w.every(a => words.includes(a))); });  // дәл, реті басқа, әкесінің аты жоқ — екі аккаунт болса, екеуі де
+      if (!m.length && words.length === 1) { m = list.filter(x => nw(x).includes(words[0])); sure = m.length === 1; }
+      if (!m.length && words.length >= 2) { m = list.filter(x => { const w = nw(x); return w.length >= 2 && words.slice(0, 2).every(a => w.some(b => b.startsWith(a) || a.startsWith(b))); }); sure = m.length === 1; }
       if (!m.length) r.none.push(line);
-      else if (m.length > 1) r.many.push({ line, names: m.map(x => `${x.name}${x.phone ? " (" + x.phone + ")" : ""}`) });
-      else if (seen.has(m[0].id)) return;
-      else { seen.add(m[0].id); (m[0].deviceId ? r.ok : r.free).push({ line, id: m[0].id, name: m[0].name, phone: m[0].phone || "" }); }
+      else if (!sure || (words.length < 2 && m.length > 1)) r.many.push({ line, names: m.map(x => `${x.name}${x.phone ? " (" + x.phone + ")" : ""}`) });
+      else { const accts = m.filter(x => !seen.has(x.id)); accts.forEach(x => seen.add(x.id)); if (accts.length) r.found.push({ line, accts }); }
     });
+    r.ids = r.found.flatMap(f => f.accts.map(x => x.id));
+    r.dev = r.found.flatMap(f => f.accts.filter(x => x.deviceId).map(x => x.id));
     return r;
   }
   function bulkReport(r) {
     const li = a => a.map(x => `<li>${x}</li>`).join("");
     return `<div class="t-bulk-res">
-      ${r.ok.length ? `<p><b style="color:var(--green)">Босатылады — ${r.ok.length}:</b></p><ul>${li(r.ok.map(x => `${esc(x.name)} <small class="muted">${esc(x.phone)}</small>`))}</ul>` : ""}
-      ${r.done ? `<p><b style="color:var(--green)">Босатылды — ${r.done}</b></p>` : ""}
-      ${r.free.length ? `<p><b>Құрылғысы бос (босату керек емес) — ${r.free.length}:</b></p><ul>${li(r.free.map(x => esc(x.name)))}</ul>` : ""}
+      ${r.msg ? `<p><b style="color:var(--green)">${esc(r.msg)}</b></p>` : ""}
+      ${r.found.length ? `<p><b style="color:var(--green)">Табылды — ${r.found.length} оқушы (${r.ids.length} аккаунт):</b></p><ul>${li(r.found.map(f => f.accts.map(x =>
+        `${esc(x.name)} <small class="muted">${esc(x.phone || "")}${grpOf(x) ? " · " + esc(grpOf(x)) : ""}${x.deviceId ? "" : " · құрылғысы бос"}</small>`).join("<br>") + (f.accts.length > 1 ? ` <span class="tag t-multi">${f.accts.length} аккаунт</span>` : "")))}</ul>` : ""}
       ${r.many.length ? `<p><b style="color:var(--red)">Бірнеше оқушы табылды — нақтылаңыз (толық аты-жөні не телефоны):</b></p><ul>${li(r.many.map(x => `«${esc(x.line)}» → ${x.names.map(esc).join("; ")}`))}</ul>` : ""}
       ${r.none.length ? `<p><b style="color:var(--red)">Табылмады — ${r.none.length}:</b></p><ul>${li(r.none.map(esc))}</ul>` : ""}
       ${r.err ? `<p style="color:var(--red)">${esc(r.err)}</p>` : ""}</div>`;
@@ -1456,6 +1456,7 @@
     const rows = list.map(x => Object.assign(x, { _m: monthPoints(fillUser(x)), _best: bestMock(fillUser(x)) }))
       .filter(x => !q || [x.name, x.phone, x.email, x.city, x.school].join(" ").toLowerCase().includes(q))
       .filter(x => !state.tPrem || (x.premiumUntil || 0) > Date.now())
+      .filter(x => !state.tGrp || grpOf(x) === state.tGrp)
       .sort((a, b) => b._m - a._m);
     const active = list.filter(x => (x.lastSeen || 0) > weekAgo).length, prem = list.filter(x => (x.premiumUntil || 0) > Date.now()).length;
     const leader = rows.find(x => x._m > 0);
@@ -1477,21 +1478,25 @@
         <div class="card stat-card"><span class="muted">Айдың көшбасшысы</span><b>${leader ? esc(leader.name) : "—"}</b>${leader ? `<small class="muted">${leader._m} балл</small>` : ""}</div>
       </div>
       <div class="card t-bulk">
-        <h3 style="margin:0 0 6px">${ic("refresh", 18)} Бірнеше оқушының құрылғысын бірден босату</h3>
-        <p class="muted" style="margin:0 0 10px">Әр жолға бір оқушының аты-жөнін (немесе телефон нөмірін) жазыңыз, сосын «Тексеру» басыңыз.</p>
+        <h3 style="margin:0 0 6px">${ic("clipboard", 18)} Тізім бойынша: топқа қосу және құрылғыны босату</h3>
+        <p class="muted" style="margin:0 0 10px">Әр жолға бір оқушының аты-жөнін (немесе телефон нөмірін) жазыңыз, сосын «Тексеру» басыңыз. Бір оқушының екі аккаунты болса, екеуі де алынады.</p>
         <textarea class="input" id="t-bulk-text" rows="5" placeholder="Мысалы:&#10;Айгерім Серікова&#10;Нұрлан Абаев&#10;+7 701 123 45 67">${esc(state.tBulkText || "")}</textarea>
-        <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-bulk-check">Тексеру</button>
-          ${state.tBulk && state.tBulk.ok.length ? `<button class="btn btn-primary" data-act="t-bulk-go">Босату (${state.tBulk.ok.length})</button>` : ""}</div>
+        <div class="btn-row t-bulk-btns" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-bulk-check">Тексеру</button>
+          ${state.tBulk && state.tBulk.ids.length ? `<input class="input" id="t-bulk-grp" placeholder="Топ атауы, мысалы ХБ4" value="${esc(state.tBulkGrp || "")}">
+          <button class="btn btn-primary" data-act="t-bulk-grp">Топқа қосу (${state.tBulk.ids.length})</button>
+          ${state.tBulk.dev.length ? `<button class="btn btn-ghost" data-act="t-bulk-go">Құрылғысын босату (${state.tBulk.dev.length})</button>` : ""}` : ""}</div>
         ${state.tBulk ? bulkReport(state.tBulk) : ""}
       </div>
       <div class="card">
+        ${(() => { const g = [...new Set(list.map(grpOf).filter(Boolean))].sort(); return g.length ? `<div class="chips t-grps" style="margin:0 0 12px"><button class="chip ${state.tGrp ? "" : "active"}" data-act="t-grp" data-g="">Барлығы (${list.length})</button>${g.map(n =>
+          `<button class="chip ${state.tGrp === n ? "active" : ""}" data-act="t-grp" data-g="${esc(n)}">${esc(n)} (${list.filter(x => grpOf(x) === n).length})</button>`).join("")}</div>` : ""; })()}
         <div class="row-between" style="margin:0 0 12px"><input class="input" id="t-search" placeholder="Аты, нөмірі, мектебі бойынша іздеу" value="${esc(state.tq || "")}" style="max-width:360px">
           <button class="btn btn-ghost btn-sm" data-act="t-reload">${ic("refresh", 16)} Жаңарту</button></div>
         <div class="t-table-wrap"><table class="t-table"><thead><tr>
           <th>#</th><th>Оқушы</th><th>Байланыс</th><th>Осы ай</th><th>ҰБТ (ай)</th><th>Тест</th><th>Соңғы кіру</th><th>Премиум</th><th>Құрылғы</th><th></th></tr></thead><tbody>
           ${rows.map((x, i) => `<tr class="${x.blocked ? "blocked" : ""}">
             <td>${i + 1}</td>
-            <td><b>${esc(x.name)}</b><br><small class="muted">${esc([x.city, x.school].filter(Boolean).join(" · ") || "—")}</small></td>
+            <td><b>${esc(x.name)}</b>${grpOf(x) ? ` <span class="tag t-single">${esc(grpOf(x))}</span>` : ""}<br><small class="muted">${esc([x.city, x.school].filter(Boolean).join(" · ") || "—")}</small></td>
             <td>${esc(x.phone || "")}<br><small class="muted">${esc(x.email || "")}</small></td>
             <td><b>${x._m}</b> балл</td>
             <td>${x._best != null ? fmtBest(x._best) : "—"}</td>
@@ -2359,12 +2364,22 @@
     }),
     "t-reload": () => { state.students = null; render(); },
     "t-bulk-check": () => { const t = $("#t-bulk-text"); state.tBulkText = t ? t.value : ""; state.tBulk = bulkMatch(state.students || [], state.tBulkText); render(); },
-    "t-bulk-go": () => { const r = state.tBulk; if (!r || !r.ok.length) return;
-      confirmModal("Құрылғыларды босату", `${r.ok.length} оқушының құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
+    "t-grp": el => { state.tGrp = el.dataset.g || ""; render(); },
+    "t-bulk-grp": () => { const r = state.tBulk, g = (($("#t-bulk-grp") || {}).value || "").trim(); if (!r || !r.ids.length) return;
+      if (!g) { toast("Топ атауын жазыңыз, мысалы ХБ4"); return; }
+      state.tBulkGrp = g;
+      confirmModal("Топқа қосу", `${r.ids.length} аккаунт «${esc(g)}» тобына қосылады. Жалғастырасыз ба?`, "Қосу", async () => {
         let done = 0; const fail = [];
-        for (const x of r.ok) { try { await window.Cloud.resetDevice(x.id); done++; } catch (e) { fail.push(x.name); } }
-        toast(`${done} оқушының құрылғысы босатылды`);
-        state.tBulk = { ok: [], free: r.free, many: r.many, none: r.none, done, err: fail.length ? "Босатылмады: " + fail.join(", ") : "" };
+        for (const id of r.ids) { try { await window.Cloud.setGroup(id, g); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
+        toast(`${done} аккаунт «${g}» тобына қосылды`);
+        state.tBulk = Object.assign({}, r, { msg: `${done} аккаунт «${g}» тобына қосылды`, err: fail.length ? "Қосылмады: " + fail.join(", ") : "" });
+        state.tGrp = g; state.students = null; render(); }); },
+    "t-bulk-go": () => { const r = state.tBulk; if (!r || !r.dev.length) return;
+      confirmModal("Құрылғыларды босату", `${r.dev.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
+        let done = 0; const fail = [];
+        for (const id of r.dev) { try { await window.Cloud.resetDevice(id); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
+        toast(`${done} аккаунттың құрылғысы босатылды`);
+        state.tBulk = Object.assign({}, r, { dev: [], msg: `${done} аккаунттың құрылғысы босатылды`, err: fail.length ? "Босатылмады: " + fail.join(", ") : "" });
         state.students = null; render(); }); },
     "t-ex-xls": el => examXls(el.dataset.id),
     "t-ex": el => { state.exId = el.dataset.id; render(); },
@@ -2537,7 +2552,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612131154")
+    import("./cloud.js?v=202612131158")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

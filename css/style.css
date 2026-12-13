@@ -887,3 +887,6 @@ button.stat-card.active { border-color: var(--accent, #7c3aed); box-shadow: 0 0 
 .t-bulk-res{margin-top:12px;font-size:14px}
 .t-bulk-res p{margin:8px 0 4px}
 .t-bulk-res ul{margin:0 0 6px;padding-left:20px}
+.t-bulk-btns{flex-wrap:wrap;align-items:center}
+.t-bulk-btns .input{max-width:220px}
+.t-grps{display:flex;flex-wrap:wrap;gap:6px}
