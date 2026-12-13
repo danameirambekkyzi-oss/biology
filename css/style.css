@@ -882,3 +882,8 @@ button.stat-card.active { border-color: var(--accent, #7c3aed); box-shadow: 0 0 
 /* 2026 жылғы ҰБТ сұрақтары: 1–20, 21–40 … батырмалары телефонда бір қатарға сыйсын */
 .u26-parts { gap: 6px; }
 .u26-parts .chip { padding: 7px 11px; }
+.t-bulk{margin-bottom:16px}
+.t-bulk textarea{width:100%;resize:vertical;font-family:inherit}
+.t-bulk-res{margin-top:12px;font-size:14px}
+.t-bulk-res p{margin:8px 0 4px}
+.t-bulk-res ul{margin:0 0 6px;padding-left:20px}

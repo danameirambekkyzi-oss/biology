@@ -1416,6 +1416,37 @@
       <p class="hint">Әр тестте алған баллың (әр сұраққа 0, 1 немесе 2 балл) айлық есепке қосылады. «ҰБТ» — осы айдағы толық сынамадағы ең жоғары нәтиже.</p>`;
   }
 
+  /* Мұғалім: тізім бойынша бірнеше оқушының құрылғысын босату */
+  const BULK_KZ = { "ә": "а", "і": "и", "ң": "н", "ғ": "г", "ү": "у", "ұ": "у", "қ": "к", "ө": "о", "һ": "х", "ё": "е", "й": "и" };  // қазақ әрпі жоқ пернетақтамен жазса да табылсын
+  const bulkNorm = t => String(t || "").toLowerCase().replace(/[әіңғүұқөһёй]/g, c => BULK_KZ[c]).replace(/[^0-9a-zа-я]+/g, " ").trim();
+  function bulkMatch(list, text) {
+    const r = { ok: [], free: [], many: [], none: [] }, seen = new Set();
+    String(text || "").split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
+      const dig = line.replace(/\D/g, ""), words = bulkNorm(line).split(" ").filter(Boolean);
+      let m = dig.length >= 10 ? list.filter(x => String(x.phone || "").replace(/\D/g, "").slice(-10) === dig.slice(-10)) : [];
+      if (!m.length && words.length) {
+        const nw = x => bulkNorm(x.name).split(" ");
+        m = list.filter(x => bulkNorm(x.name) === words.join(" "));
+        if (!m.length) m = list.filter(x => { const w = nw(x); return words.every(a => w.includes(a)); });
+        if (!m.length) m = list.filter(x => { const w = nw(x); return words.every(a => w.some(b => b.startsWith(a) || a.startsWith(b))); });
+      }
+      if (!m.length) r.none.push(line);
+      else if (m.length > 1) r.many.push({ line, names: m.map(x => `${x.name}${x.phone ? " (" + x.phone + ")" : ""}`) });
+      else if (seen.has(m[0].id)) return;
+      else { seen.add(m[0].id); (m[0].deviceId ? r.ok : r.free).push({ line, id: m[0].id, name: m[0].name, phone: m[0].phone || "" }); }
+    });
+    return r;
+  }
+  function bulkReport(r) {
+    const li = a => a.map(x => `<li>${x}</li>`).join("");
+    return `<div class="t-bulk-res">
+      ${r.ok.length ? `<p><b style="color:var(--green)">Босатылады — ${r.ok.length}:</b></p><ul>${li(r.ok.map(x => `${esc(x.name)} <small class="muted">${esc(x.phone)}</small>`))}</ul>` : ""}
+      ${r.done ? `<p><b style="color:var(--green)">Босатылды — ${r.done}</b></p>` : ""}
+      ${r.free.length ? `<p><b>Құрылғысы бос (босату керек емес) — ${r.free.length}:</b></p><ul>${li(r.free.map(x => esc(x.name)))}</ul>` : ""}
+      ${r.many.length ? `<p><b style="color:var(--red)">Бірнеше оқушы табылды — нақтылаңыз (толық аты-жөні не телефоны):</b></p><ul>${li(r.many.map(x => `«${esc(x.line)}» → ${x.names.map(esc).join("; ")}`))}</ul>` : ""}
+      ${r.none.length ? `<p><b style="color:var(--red)">Табылмады — ${r.none.length}:</b></p><ul>${li(r.none.map(esc))}</ul>` : ""}
+      ${r.err ? `<p style="color:var(--red)">${esc(r.err)}</p>` : ""}</div>`;
+  }
   /* ---- Мұғалім кабинеті ---- */
   function pageTeacher(u) {
     const list = state.students;
@@ -1444,6 +1475,14 @@
         <div class="card stat-card"><span class="muted">Соңғы 7 күнде белсенді</span><b>${active}</b></div>
         <button class="card stat-card ${state.tPrem ? "active" : ""}" data-act="t-prem-only" style="text-align:left;cursor:pointer"><span class="muted">Премиумы бар</span><b>${prem}</b><small class="muted">${state.tPrem ? "Тек солар көрсетілуде · барлығын көру" : "Басып, тек соларды көру"}</small></button>
         <div class="card stat-card"><span class="muted">Айдың көшбасшысы</span><b>${leader ? esc(leader.name) : "—"}</b>${leader ? `<small class="muted">${leader._m} балл</small>` : ""}</div>
+      </div>
+      <div class="card t-bulk">
+        <h3 style="margin:0 0 6px">${ic("refresh", 18)} Бірнеше оқушының құрылғысын бірден босату</h3>
+        <p class="muted" style="margin:0 0 10px">Әр жолға бір оқушының аты-жөнін (немесе телефон нөмірін) жазыңыз, сосын «Тексеру» басыңыз.</p>
+        <textarea class="input" id="t-bulk-text" rows="5" placeholder="Мысалы:&#10;Айгерім Серікова&#10;Нұрлан Абаев&#10;+7 701 123 45 67">${esc(state.tBulkText || "")}</textarea>
+        <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="t-bulk-check">Тексеру</button>
+          ${state.tBulk && state.tBulk.ok.length ? `<button class="btn btn-primary" data-act="t-bulk-go">Босату (${state.tBulk.ok.length})</button>` : ""}</div>
+        ${state.tBulk ? bulkReport(state.tBulk) : ""}
       </div>
       <div class="card">
         <div class="row-between" style="margin:0 0 12px"><input class="input" id="t-search" placeholder="Аты, нөмірі, мектебі бойынша іздеу" value="${esc(state.tq || "")}" style="max-width:360px">
@@ -2319,6 +2358,14 @@
       saveUser(u); toast("Прогресс тазаланды"); render();
     }),
     "t-reload": () => { state.students = null; render(); },
+    "t-bulk-check": () => { const t = $("#t-bulk-text"); state.tBulkText = t ? t.value : ""; state.tBulk = bulkMatch(state.students || [], state.tBulkText); render(); },
+    "t-bulk-go": () => { const r = state.tBulk; if (!r || !r.ok.length) return;
+      confirmModal("Құрылғыларды босату", `${r.ok.length} оқушының құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
+        let done = 0; const fail = [];
+        for (const x of r.ok) { try { await window.Cloud.resetDevice(x.id); done++; } catch (e) { fail.push(x.name); } }
+        toast(`${done} оқушының құрылғысы босатылды`);
+        state.tBulk = { ok: [], free: r.free, many: r.many, none: r.none, done, err: fail.length ? "Босатылмады: " + fail.join(", ") : "" };
+        state.students = null; render(); }); },
     "t-ex-xls": el => examXls(el.dataset.id),
     "t-ex": el => { state.exId = el.dataset.id; render(); },
     "ft-size": el => { state.ft.size = +el.dataset.n; state.ft.res = null; render(); },
@@ -2490,7 +2537,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612131149")
+    import("./cloud.js?v=202612131154")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
