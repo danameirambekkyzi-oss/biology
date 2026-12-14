@@ -57,7 +57,7 @@
     if (CLOUD) return cloudUser;
     const id = getSessionId() || memSession; return id && db.users[id] ? db.users[id] : null;
   }
-  function saveUser(u) { if (CLOUD) return window.Cloud.save(u); db.users[u.id] = u; saveDb(); }
+  function saveUser(u, delay) { if (CLOUD) return window.Cloud.save(u, delay); db.users[u.id] = u; saveDb(); }
   function fillUser(u) { return Object.assign(newUser(u.id, {}), u); }
 
   function newUser(id, data) {
@@ -2003,7 +2003,7 @@
       if (u.mistakes[q.id] && hasAnswer(q, t.answers[i]) && scorePoints(q, t.answers[i]) === maxPoints(q)) { delete u.mistakes[q.id]; u.solved[q.id] = true; u.fixed++; fixed = true; }
     });
     const packed = packProgress(t);
-    if (packed !== u.testProg) { u.testProg = packed; saveUser(u); } else if (fixed) saveUser(u);
+    if (packed !== u.testProg) { u.testProg = packed; saveUser(u, fixed ? 600 : 30000); } else if (fixed) saveUser(u);  // прогресс — 30 с сайын (жергілікті сақтау бірден)
   }
   const inProgId = u => (state.test || loadProgress(u) || {}).testId;  // аяқталмаған тесттің id-і (карточкада «Жалғастыру»)
   function clearProgress() { const u = currentUser(); if (u) { store.del(progKey(u)); if (u.testProg) { u.testProg = ""; saveUser(u); } } }
@@ -2526,7 +2526,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612140530")
+    import("./cloud.js?v=202612140533")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

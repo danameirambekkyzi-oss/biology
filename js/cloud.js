@@ -96,7 +96,7 @@ async function openSession(fbUser) {
   return Object.assign(u, { id: fbUser.uid });
 }
 
-let saveTimer = null, pending = null, inflight = Promise.resolve();
+let saveTimer = null, saveDue = 0, pending = null, inflight = Promise.resolve();
 // Жазулар кезекпен жүреді; flush() — қазір күтіп тұрған жазу (және алдыңғы жазу) серверге жеткенде ғана аяқталады
 function flush() { inflight = inflight.catch(() => {}).then(doFlush); return inflight; }
 async function doFlush() {
@@ -164,10 +164,12 @@ window.Cloud = {
     } catch (e) { throw fail(msg(e)); }
   },
 
-  save(u) { pending = u; clearTimeout(saveTimer); saveTimer = setTimeout(() => flush().catch(e => console.warn("save", e)), 600); },
+  // delay: тест барысындағы прогресс 30 с сайын бір-ақ рет жазылады (Firebase-тің күндік жазу лимитін үнемдеу); басқасы — 600 мс
+  save(u, delay = 600) { pending = u; const due = Date.now() + delay; if (saveTimer && saveDue <= due) return;
+    clearTimeout(saveTimer); saveDue = due; saveTimer = setTimeout(() => { saveTimer = null; flush().catch(e => console.warn("save", e)); }, delay); },
 
   // true — сервер қабылдады, false — жетпеді
-  flush() { clearTimeout(saveTimer); return flush().then(() => true, e => { console.warn("save", e); return false; }); },
+  flush() { clearTimeout(saveTimer); saveTimer = null; return flush().then(() => true, e => { console.warn("save", e); return false; }); },
 
   async logout() { if (pending) await flush().catch(() => {}); await A.signOut(auth); },
 
