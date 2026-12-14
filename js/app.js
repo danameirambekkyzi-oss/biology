@@ -1471,7 +1471,7 @@
       </div>
       ${grp ? `<div class="card t-grp-panel">
         <div class="row-between" style="margin:0 0 8px"><h3 style="margin:0">${esc(state.tGrp)} сыныбы — ${grp.ids.length} аккаунт</h3>
-          ${(() => { const d = list.filter(x => grp.ids.includes(x.id) && x.deviceId).length; return d ? `<button class="btn btn-primary" data-act="t-grp-dev">Барлығының құрылғысын босату (${d})</button>` : `<span class="muted">Барлық құрылғы бос</span>`; })()}</div>
+          ${(() => { const d = list.filter(x => grp.ids.includes(x.id) && (x.deviceId || x.deviceId2)).length; return d ? `<button class="btn btn-primary" data-act="t-grp-dev">Барлығының құрылғысын босату (${d})</button>` : `<span class="muted">Барлық құрылғы бос</span>`; })()}</div>
         ${grp.miss.length ? `<p style="margin:6px 0 0"><b style="color:var(--red)">Табылмады — ${grp.miss.length}</b> <small class="muted">(тізімдегі реті мен аты-жөнінің бас әріптері)</small>: ${grp.miss.map(esc).join(", ")}</p>` : `<p class="muted" style="margin:6px 0 0">Тізімдегі оқушылардың бәрі табылды.</p>`}
       </div>` : ""}
       <div class="card">
@@ -1490,9 +1490,9 @@
             <td>${(x.premiumUntil || 0) > Date.now() ? `<span class="tag t-single">${fmtDate(x.premiumUntil)} дейін</span>` : `<span class="muted">Жоқ</span>`}
               <div class="t-prem">${PLANS.map(p => `<button class="btn btn-ghost btn-sm" data-act="t-premium" data-id="${x.id}" data-plan="${p.id}">+ ${esc(p.title)}</button>`).join("")}
               ${(x.premiumUntil || 0) > Date.now() ? `<button class="btn btn-outline btn-sm" data-act="t-premium" data-id="${x.id}" data-plan="off">Өшіру</button>` : ""}</div></td>
-            <td>${x.deviceId ? `${esc(x.device || "Бекітілген")}<br><small class="muted">${x.deviceAt ? fmtDate(x.deviceAt) : ""}</small>` : `<span class="muted">Бос</span>`}</td>
+            <td>${x.deviceId || x.deviceId2 ? [["deviceId", "device", "deviceAt"], ["deviceId2", "device2", "deviceAt2"]].filter(k => x[k[0]]).map(k => `${esc(x[k[1]] || "Бекітілген")}<br><small class="muted">${x[k[2]] ? fmtDate(x[k[2]]) : ""}</small>`).join("<br>") : `<span class="muted">Бос</span>`}</td>
             <td class="t-actions">
-              ${x.deviceId ? `<button class="btn btn-ghost btn-sm" data-act="t-device" data-id="${x.id}">Құрылғыны босату</button>` : ""}
+              ${x.deviceId || x.deviceId2 ? `<button class="btn btn-ghost btn-sm" data-act="t-device" data-id="${x.id}">Құрылғыны босату</button>` : ""}
               ${x.email ? `<button class="btn btn-ghost btn-sm" data-act="t-pass" data-email="${esc(x.email)}" data-name="${esc(x.name || "")}">Құпия сөзді жаңарту</button>` : ""}
               <button class="btn btn-sm ${x.blocked ? "btn-green" : "btn-outline"}" data-act="t-block" data-id="${x.id}" data-b="${x.blocked ? 0 : 1}">${x.blocked ? "Ашу" : "Бұғаттау"}</button>
             </td></tr>`).join("") || `<tr><td colspan="10" class="muted" style="text-align:center;padding:20px">Оқушы табылмады</td></tr>`}
@@ -2350,7 +2350,7 @@
     "t-reload": () => { state.students = null; render(); },
     "t-grp": el => { const g = el.dataset.g || ""; state.tGrp = state.tGrp === g ? "" : g; render(); },
     "t-grp-dev": () => { const n = state.tGrp; if (!n || !CLASSES[n]) return;
-      const r = classMatch(state.students || [])[n], ids = (state.students || []).filter(x => r.ids.includes(x.id) && x.deviceId).map(x => x.id); if (!ids.length) return;
+      const r = classMatch(state.students || [])[n], ids = (state.students || []).filter(x => r.ids.includes(x.id) && (x.deviceId || x.deviceId2)).map(x => x.id); if (!ids.length) return;
       confirmModal("Құрылғыларды босату", `${esc(n)} сыныбындағы ${ids.length} аккаунттың құрылғысы босатылады. Олар келесі жолы кірген құрылғыға қайта бекітіледі. Жалғастырасыз ба?`, "Босату", async () => {
         let done = 0; const fail = [];
         for (const id of ids) { try { await window.Cloud.resetDevice(id); done++; } catch (e) { fail.push(((state.students || []).find(x => x.id === id) || {}).name || id); } }
@@ -2526,7 +2526,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612140533")
+    import("./cloud.js?v=202612140535")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

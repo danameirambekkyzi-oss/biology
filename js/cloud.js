@@ -3,7 +3,7 @@
  *   - Firebase Authentication: email + құпия сөз (оқушы телефонмен де кіре алады)
  *   - Cloud Firestore: users/{uid} — профиль мен прогресс, phones/{нөмір} — нөмір → email,
  *                      leaderboard/{uid} — айлық рейтинг, reports/{uid_сұрақ} — оқушы тесттен тапқан қате туралы хабарлама
- *   - «Бір аккаунт — бір құрылғы»: аккаунт алғаш кірген құрылғыға бекітіледі, оны тек мұғалім босатады.
+ *   - «Бір аккаунт — екі құрылғы»: аккаунт алғаш кірген екі құрылғыға бекітіледі, оны тек мұғалім босатады.
  * Қауіпсіздік ережелері: firestore.rules
  */
 const V = "10.12.2";
@@ -40,6 +40,7 @@ function deviceFp() {
     return [os, Math.min(sw, sh) + "x" + Math.max(sw, sh), window.devicePixelRatio || 1, tz, navigator.hardwareConcurrency || 0, navigator.maxTouchPoints || 0].join("|");
   } catch (e) { return ""; }
 }
+const SLOTS = [["deviceId", "deviceFp", "device", "deviceAt"], ["deviceId2", "deviceFp2", "device2", "deviceAt2"]];
 function adoptDevice(id) { try { localStorage.setItem(DEVICE_KEY, id); } catch (e) { /* ignore */ } }
 function deviceLabel() {
   const ua = navigator.userAgent;
@@ -66,7 +67,7 @@ const userRef = uid => F.doc(fs, "users", uid);
 const strip = u => { const o = Object.assign({}, u); delete o.pass; return o; };
 // Оқушы өзі өзгерте алмайтын өрістер (оларды тек мұғалім өзгертеді) — сақтағанда жіберілмейді
 const progressOnly = u => {
-  const o = strip(u); ["id", "role", "blocked", "deviceId", "deviceFp", "device", "deviceAt", "premiumUntil", "premium", "group", "groupLists"].forEach(k => delete o[k]);
+  const o = strip(u); ["id", "role", "blocked", "deviceId", "deviceFp", "device", "deviceAt", "deviceId2", "deviceFp2", "device2", "deviceAt2", "premiumUntil", "premium", "group", "groupLists"].forEach(k => delete o[k]);
   // Firestore бос кілтті қабылдамайды — сақтамас бұрын тазалау
   ["solved", "mistakes", "modulesTried", "activity"].forEach(k => { if (o[k]) { o[k] = Object.assign({}, o[k]); delete o[k][""]; } });
   return o;
@@ -79,17 +80,20 @@ async function openSession(fbUser) {
   const u = snap.data();
   if (u.blocked) { await A.signOut(auth); throw fail("Бұл аккаунт бұғатталған. Мұғаліммен байланысыңыз."); }
   if (u.role !== "teacher") {
-    const mine = deviceId();
-    if (!u.deviceId) {
-      await F.updateDoc(userRef(fbUser.uid), { deviceId: mine, deviceFp: deviceFp(), device: deviceLabel(), deviceAt: Date.now() });
-      u.deviceId = mine; u.device = deviceLabel();
-    } else if (u.deviceId !== mine && u.deviceFp && u.deviceFp === deviceFp()) {
-      adoptDevice(u.deviceId);  // сол телефон, тек браузер деректері өшкен (WhatsApp) — қайта бұғаттамаймыз
-    } else if (u.deviceId === mine && !u.deviceFp) {
-      F.updateDoc(userRef(fbUser.uid), { deviceFp: deviceFp() }).catch(() => {});
-    } else if (u.deviceId !== mine) {
-      await A.signOut(auth);
-      throw fail("Бұл аккаунт басқа құрылғыда ашылған. Бір аккаунтқа тек бір құрылғыдан кіруге болады. Құрылғыны ауыстыру үшін мұғаліммен байланысыңыз.");
+    // Бір аккаунтқа 2 құрылғы: deviceId (1-орын) және deviceId2 (2-орын)
+    const mine = deviceId(), fp = deviceFp(), at = SLOTS.find(sl => u[sl[0]] && u[sl[0]] === mine);
+    if (at) {
+      if (!u[at[1]]) F.updateDoc(userRef(fbUser.uid), { [at[1]]: fp }).catch(() => {});
+    } else {
+      const same = SLOTS.find(sl => u[sl[0]] && u[sl[1]] && u[sl[1]] === fp), free = SLOTS.find(sl => !u[sl[0]]);
+      if (same) adoptDevice(u[same[0]]);  // сол телефон, тек браузер деректері өшкен (WhatsApp) — қайта бұғаттамаймыз
+      else if (free) {
+        await F.updateDoc(userRef(fbUser.uid), { [free[0]]: mine, [free[1]]: fp, [free[2]]: deviceLabel(), [free[3]]: Date.now() });
+        u[free[0]] = mine; u[free[2]] = deviceLabel();
+      } else {
+        await A.signOut(auth);
+        throw fail("Бұл аккаунт басқа екі құрылғыда ашылған. Бір аккаунтқа тек екі құрылғыдан кіруге болады. Құрылғыны ауыстыру үшін мұғаліммен байланысыңыз.");
+      }
     }
   }
   F.updateDoc(userRef(fbUser.uid), { lastSeen: Date.now() }).catch(e => { try { window.dispatchEvent(new CustomEvent("cloud-save-error", { detail: (e && (e.code || e.message)) || "" })); } catch (x) { /* ignore */ } });
@@ -213,9 +217,9 @@ window.Cloud = {
     if (!fbUser) throw Object.assign(fail("Сессия аяқталды. Қайта кіріңіз."), { verdict: true });
     const snap = await F.getDoc(userRef(fbUser.uid));
     const u = snap.exists() ? snap.data() : null;
-    if (u && u.deviceId && u.deviceId !== deviceId() && u.deviceFp && u.deviceFp === deviceFp()) adoptDevice(u.deviceId);
+    if (u && !SLOTS.some(sl => u[sl[0]] === deviceId())) { const same = SLOTS.find(sl => u[sl[0]] && u[sl[1]] && u[sl[1]] === deviceFp()); if (same) adoptDevice(u[same[0]]); }
     const bad = !u ? "Аккаунт табылмады." : u.blocked ? "Бұл аккаунт бұғатталған. Мұғаліммен байланысыңыз." :
-      (u.role !== "teacher" && u.deviceId && u.deviceId !== deviceId()) ? "Бұл аккаунт басқа құрылғыда ашылды. Құрылғыны ауыстыру үшін мұғаліммен байланысыңыз." : "";
+      (u.role !== "teacher" && SLOTS.every(sl => u[sl[0]]) && !SLOTS.some(sl => u[sl[0]] === deviceId())) ? "Бұл аккаунт басқа құрылғыда ашылды. Құрылғыны ауыстыру үшін мұғаліммен байланысыңыз." : "";
     if (bad) { pending = null; await A.signOut(auth); throw Object.assign(fail(bad), { verdict: true }); }  // verdict — нақты себеп (интернет қатесі емес)
     return u;
   },
@@ -245,7 +249,7 @@ window.Cloud = {
   // Мұғалім кабинетінен: оқушының email-іне құпия сөзді жаңарту сілтемесін жіберу
   async sendReset(email) { try { await A.sendPasswordResetEmail(auth, email); } catch (e) { throw fail(msg(e)); } },
   // Сервер жауап бермесе (мыс. Firebase-тің күндік жазу лимиті таусылса, SDK үнсіз қайталай береді) — 15 с кейін қате көрсетеміз
-  async resetDevice(uid) { await Promise.race([F.updateDoc(userRef(uid), { deviceId: "", deviceFp: "", device: "", deviceAt: null }),
+  async resetDevice(uid) { await Promise.race([F.updateDoc(userRef(uid), { deviceId: "", deviceFp: "", device: "", deviceAt: null, deviceId2: "", deviceFp2: "", device2: "", deviceAt2: null }),
     new Promise((_, no) => setTimeout(() => no(fail("Сервер жауап бермей тұр (15 секунд). Firebase-тің күндік жазу лимиті таусылған болуы мүмкін — Firebase Console → Firestore → Usage бөлімін қараңыз.")), 15000))]); },
   async setBlocked(uid, blocked) { await F.updateDoc(userRef(uid), { blocked }); },
   async setPremium(uid, until) { await F.updateDoc(userRef(uid), { premiumUntil: until || 0, premiumSetAt: Date.now() }); }
