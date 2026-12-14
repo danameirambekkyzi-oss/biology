@@ -2376,8 +2376,8 @@
       confirmModal(pl ? "Премиум қосу" : "Премиумды өшіру", text, pl ? "Қосу" : "Өшіру", () =>
         window.Cloud.setPremium(x.id, until).then(() => { toast(pl ? "Премиум қосылды" : "Премиум өшірілді"); state.students = null; render(); }).catch(e => toast(window.Cloud.errorText(e))));
     },
-    "t-device": el => confirmModal("Құрылғыны босату", "Оқушы келесі жолы кірген құрылғыға аккаунт қайта бекітіледі. Жалғастырасыз ба?", "Босату", () =>
-      window.Cloud.resetDevice(el.dataset.id).then(() => { toast("Құрылғы босатылды"); state.students = null; render(); }).catch(e => toast(window.Cloud.errorText(e)))),
+    "t-device": el => confirmModal("Құрылғыны босату", "Оқушы келесі жолы кірген құрылғыға аккаунт қайта бекітіледі. Жалғастырасыз ба?", "Босату", () => (toast("Босатылуда…"),
+      window.Cloud.resetDevice(el.dataset.id).then(() => { toast("Құрылғы босатылды"); state.students = null; render(); }).catch(e => toast(window.Cloud.errorText(e))))),
     "t-pass": el => confirmModal("Құпия сөзді жаңарту", `${el.dataset.name || "Оқушы"} email-іне (${el.dataset.email}) жаңа құпия сөз қоятын сілтеме жіберіледі. Оқушы сілтемені ашып, жаңа құпия сөзді өзі жазады. Жалғастырасыз ба?`, "Жіберу", () =>
       window.Cloud.sendReset(el.dataset.email).then(() => toast("Сілтеме жіберілді: " + el.dataset.email)).catch(e => toast(window.Cloud.errorText(e)))),
     "t-block": el => {
@@ -2526,7 +2526,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612140524")
+    import("./cloud.js?v=202612140530")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

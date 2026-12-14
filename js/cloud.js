@@ -242,7 +242,9 @@ window.Cloud = {
   },
   // Мұғалім кабинетінен: оқушының email-іне құпия сөзді жаңарту сілтемесін жіберу
   async sendReset(email) { try { await A.sendPasswordResetEmail(auth, email); } catch (e) { throw fail(msg(e)); } },
-  async resetDevice(uid) { await F.updateDoc(userRef(uid), { deviceId: "", deviceFp: "", device: "", deviceAt: null }); },
+  // Сервер жауап бермесе (мыс. Firebase-тің күндік жазу лимиті таусылса, SDK үнсіз қайталай береді) — 15 с кейін қате көрсетеміз
+  async resetDevice(uid) { await Promise.race([F.updateDoc(userRef(uid), { deviceId: "", deviceFp: "", device: "", deviceAt: null }),
+    new Promise((_, no) => setTimeout(() => no(fail("Сервер жауап бермей тұр (15 секунд). Firebase-тің күндік жазу лимиті таусылған болуы мүмкін — Firebase Console → Firestore → Usage бөлімін қараңыз.")), 15000))]); },
   async setBlocked(uid, blocked) { await F.updateDoc(userRef(uid), { blocked }); },
   async setPremium(uid, until) { await F.updateDoc(userRef(uid), { premiumUntil: until || 0, premiumSetAt: Date.now() }); }
 };
