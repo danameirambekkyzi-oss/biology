@@ -61,3 +61,5 @@ openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -in out/secret.js
 (`ana-8` — жабық anatomy-zachet үшін бос қалдырылған.)
 
 `anatomy-exam2.enc` 2026-12-14 мұғалімнің өтінішімен оқушыларға ашылды (Анатомия, ana-9; `SECRET_TESTS`-тен алынды), премиумсыз — бәріне тегін (`"free": true`). gen-7 әлі жабық.
+
+`genetics-exam.enc` 2026-12-14 мұғалімнің өтінішімен оқушыларға ашылды (Генетика, gen-7; `SECRET_TESTS`-тен алынды), бәріне тегін (`"free": true`).
