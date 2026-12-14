@@ -17719,7 +17719,8 @@ window.CHAPTER_TESTS = [
        "img/chapters/ana-9/image16.jpg"
       ]
      }
-    ]
+    ],
+    "free": true
    }
   ]
  },
