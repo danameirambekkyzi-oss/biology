@@ -52,8 +52,8 @@ service cloud.firestore {
     function liteEmail(list) {
       return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in list;
     }
-    function liteEditor() { return liteEmail(['EDITOR@gmail.com']); }
-    function liteAdmin() { return liteEditor() || liteEmail(['VIEWER@gmail.com']); }
+    function liteEditor() { return liteEmail(['danameirambekkyzi@gmail.com']); }
+    function liteAdmin() { return liteEditor() || liteEmail([]); }
     // Рөлді тексеру үшін (құжаттар жоқ, тек оқу рұқсаты сыналады)
     match /lite_role/editor { allow get: if liteEditor(); }
     match /lite_role/viewer { allow get: if liteAdmin(); }
