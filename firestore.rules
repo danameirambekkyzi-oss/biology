@@ -45,6 +45,46 @@ service cloud.firestore {
                     && request.resource.data.get('opts', '').size() <= 3000;
     }
 
+    // ===== Апталық тесттер (lite/) — BioҰБТ аккаунттарынан бөлек кабинет =====
+    // Кабинетке кіретін email-дер (кіші әріппен). Email расталған болуы керек.
+    //   Редактор — апта/тест қосады, өзгертеді, нәтижелерді көреді.
+    //   Бақылаушы — тек нәтижелерді көреді (тесттерді өзгерте алмайды).
+    function liteEmail(list) {
+      return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in list;
+    }
+    function liteEditor() { return liteEmail(['danameirambekkyzi@gmail.com']); }
+    function liteAdmin() { return liteEditor() || liteEmail([]); }
+    // Рөлді тексеру үшін (құжаттар жоқ, тек оқу рұқсаты сыналады)
+    match /lite_role/editor { allow get: if liteEditor(); }
+    match /lite_role/viewer { allow get: if liteAdmin(); }
+    // Оқушылар тізімі: телефондарымен — тек кабинет; телефонсыз көшірмесі — бәріне (оқушы өз атын таңдайды)
+    match /lite_priv/{doc} { allow read, write: if liteAdmin(); }
+    match /lite_pub/{doc} {
+      allow read: if true;
+      allow write: if liteAdmin();
+    }
+    match /lite_weeks/{id} {
+      allow read: if true;
+      allow write: if liteEditor();
+    }
+    match /lite_tests/{id} {
+      allow read: if resource.data.open == true || liteAdmin();
+      allow write: if liteEditor();
+    }
+    // Оқушы нәтижесі: кез келген оқушы жібере алады (тіркелусіз), бірақ оқитын/өшіретін — тек кабинет
+    match /lite_results/{id} {
+      allow read: if liteAdmin();
+      allow delete: if liteEditor();
+      allow create: if request.resource.data.keys().hasOnly(['test', 'title', 'week', 'name', 'cls', 'ph', 'sid', 'ans', 'got', 'total', 'sec', 'at'])
+                    && request.resource.data.get('ph', '') is string && request.resource.data.get('ph', '').size() <= 20
+                    && request.resource.data.test is string
+                    && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+                    && request.resource.data.cls is string && request.resource.data.cls.size() <= 20
+                    && request.resource.data.ans is string && request.resource.data.ans.size() <= 3000
+                    && request.resource.data.title is string && request.resource.data.title.size() <= 200
+                    && exists(/databases/$(database)/documents/lite_tests/$(request.resource.data.test));
+    }
+
     // Айлық рейтинг
     match /leaderboard/{uid} {
       allow read: if signedIn();
