@@ -2,6 +2,8 @@
  * Жеңіл тест платформасының сервері — BioҰБТ сайтымен бір Firebase жобасы (js/config.js → firebase).
  *   lite_weeks/{id}   — апталар { title, order, at }
  *   lite_tests/{id}   — тесттер { week, title, min, open, qs: [{ q, o: [..], m }], k, n, at }
+ *   lite_priv/roster  — оқушылар тізімі телефондарымен { list: [{ id, name, cls, ph }] } (тек кабинет)
+ *   lite_pub/roster   — сол тізім телефонсыз { list: [{ id, name, cls }] } (оқушы өз атын таңдайды)
  *   lite_results/{id} — оқушы нәтижелері { test, title, week, name, cls, ph, ans, got, total, sec, at }
  * Кабинет — BioҰБТ аккаунттарынан бөлек: email + құпия сөз. Рөлдер ../firestore.rules ішінде:
  *   liteEditor (тест жүктейді) және бақылаушы (тек нәтиже көреді).
@@ -64,6 +66,12 @@ window.LiteDB = {
   submit: r => wrap(F.addDoc(col("lite_results"), r).then(d => d.id)),
   results: () => wrap(F.getDocs(F.query(col("lite_results"), F.orderBy("at", "desc"), F.limit(3000))).then(all)),
   delResult: id => wrap(F.deleteDoc(ref("lite_results", id))),
+  roster: () => wrap(F.getDoc(ref("lite_priv", "roster")).then(d => d.exists() ? d.data().list || [] : [])),
+  pubRoster: () => F.getDoc(ref("lite_pub", "roster")).then(d => d.exists() ? d.data().list || [] : [], () => []),
+  saveRoster: list => wrap(Promise.all([
+    F.setDoc(ref("lite_priv", "roster"), { list, at: Date.now() }),
+    F.setDoc(ref("lite_pub", "roster"), { list: list.map(s => ({ id: s.id, name: s.name, cls: s.cls })), at: Date.now() })
+  ])),
   onUser: cb => A.onAuthStateChanged(auth, u => state(u).then(cb)),
   login: (email, pass) => wrap(A.setPersistence(auth, A.browserLocalPersistence).then(() => A.signInWithEmailAndPassword(auth, email.trim(), pass))),
   register: (email, pass) => wrap(A.setPersistence(auth, A.browserLocalPersistence)

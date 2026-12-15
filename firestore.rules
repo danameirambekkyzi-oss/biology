@@ -57,6 +57,12 @@ service cloud.firestore {
     // Рөлді тексеру үшін (құжаттар жоқ, тек оқу рұқсаты сыналады)
     match /lite_role/editor { allow get: if liteEditor(); }
     match /lite_role/viewer { allow get: if liteAdmin(); }
+    // Оқушылар тізімі: телефондарымен — тек кабинет; телефонсыз көшірмесі — бәріне (оқушы өз атын таңдайды)
+    match /lite_priv/{doc} { allow read, write: if liteAdmin(); }
+    match /lite_pub/{doc} {
+      allow read: if true;
+      allow write: if liteAdmin();
+    }
     match /lite_weeks/{id} {
       allow read: if true;
       allow write: if liteEditor();
@@ -69,7 +75,7 @@ service cloud.firestore {
     match /lite_results/{id} {
       allow read: if liteAdmin();
       allow delete: if liteEditor();
-      allow create: if request.resource.data.keys().hasOnly(['test', 'title', 'week', 'name', 'cls', 'ph', 'ans', 'got', 'total', 'sec', 'at'])
+      allow create: if request.resource.data.keys().hasOnly(['test', 'title', 'week', 'name', 'cls', 'ph', 'sid', 'ans', 'got', 'total', 'sec', 'at'])
                     && request.resource.data.get('ph', '') is string && request.resource.data.get('ph', '').size() <= 20
                     && request.resource.data.test is string
                     && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80

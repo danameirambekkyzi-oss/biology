@@ -25,6 +25,7 @@
   // Телефон: 8 707 123 45 67 / +7 707… → 77071234567 (WhatsApp үшін)
   function normPhone(v) { var d = String(v || "").replace(/\D/g, ""); if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1); if (d.length === 10) d = "7" + d; return d; }
   function waLink(ph, text) { return "https://wa.me/" + ph + "?text=" + encodeURIComponent(text); }
+  function normCls(v) { return String(v || "").replace(/\s+/g, " ").trim().toUpperCase().replace(/^(\d+)\s*-?\s*/, "$1 ").trim(); }   // «11б» → «11 Б»
   function pad(n) { return ("0" + n).slice(-2); }
   function fmtDate(ms) { var d = new Date(ms); return pad(d.getDate()) + "." + pad(d.getMonth() + 1) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
   function fmtSec(s) { return Math.floor(s / 60) + " мин " + (s % 60) + " с"; }
@@ -105,6 +106,7 @@
       if (p[1] === "edit") return editTest(p[2]);
       if (p[1] === "res") return testResults(p[2]);
       if (p[1] === "week") return weekJournal(p[2]);
+      if (p[1] === "students") return studentsPage();
       return adminHome();
     }
     if (h.indexOf("t/") === 0) return openTest(h.slice(2));
@@ -157,23 +159,51 @@
   }
 
   function startPage(t) {
+    loading();
+    DB.pubRoster().then(function (roster) { startForm(t, roster || []); });
+  }
+  function startForm(t, roster) {
     var me = load("me") || {};
+    var classes = roster.map(function (x) { return x.cls; }).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort(function (a, b) { return a.localeCompare(b, "kk", { numeric: true }); });
+    var mine = me.sid && roster.filter(function (x) { return x.id === me.sid; })[0];
+    var free = '<div id="free"' + (roster.length ? ' hidden' : '') + '>' +
+      '<label for="nm">Аты-жөніңіз</label><input id="nm" autocomplete="name" placeholder="Мысалы: Сәрсенова Айгерім" value="' + esc(mine ? "" : me.name || "") + '">' +
+      '<label for="cl">Сыныбыңыз</label><input id="cl" placeholder="Мысалы: 11 А" value="' + esc(mine ? "" : me.cls || "") + '">' +
+      '<label for="ph">Телефон (WhatsApp) <span class="muted">— міндетті емес</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="8 7XX XXX XX XX" value="' + esc(me.ph || "") + '"></div>';
+    var pick = roster.length ? '<label for="rc">Сыныбыңыз</label><select id="rc"><option value="">— таңдаңыз —</option>' +
+      classes.map(function (c) { return '<option' + (mine && mine.cls === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join("") + '</select>' +
+      '<label for="rn">Аты-жөніңіз</label><select id="rn"></select>' : '';
     app.innerHTML = '<a href="#" class="muted">‹ Басты бет</a><h1>' + esc(t.title) + '</h1>' +
       '<div class="card"><p>📋 ' + t.qs.length + ' сұрақ' + (t.min ? ' · ⏱ ' + t.min + ' минут' : ' · уақыт шектелмеген') + '</p>' +
       '<p class="muted">Тестті бір рет тапсырасыз. Нәтижеңіз мұғалімге автоматты түрде жіберіледі.</p>' +
-      '<label for="nm">Аты-жөніңіз</label><input id="nm" autocomplete="name" placeholder="Мысалы: Сәрсенова Айгерім" value="' + esc(me.name || "") + '">' +
-      '<label for="cl">Сыныбыңыз</label><input id="cl" placeholder="Мысалы: 11 А" value="' + esc(me.cls || "") + '">' +
-      '<label for="ph">Телефон (WhatsApp) <span class="muted">— міндетті емес</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="8 7XX XXX XX XX" value="' + esc(me.ph || "") + '">' +
-      '<button class="btn" id="go" style="margin-top:16px">Тестті бастау</button></div>';
+      pick + free + '<button class="btn" id="go" style="margin-top:16px">Тестті бастау</button></div>';
+    function fillNames() {
+      var c = $("#rc").value;
+      var list = roster.filter(function (x) { return x.cls === c; }).sort(function (a, b) { return a.name.localeCompare(b.name, "kk"); });
+      $("#rn").innerHTML = '<option value="">' + (c ? '— атыңызды таңдаңыз —' : '— алдымен сыныпты таңдаңыз —') + '</option>' +
+        list.map(function (x) { return '<option value="' + x.id + '"' + (mine && mine.id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join("") +
+        '<option value="_">Тізімде жоқпын</option>';
+      $("#free").hidden = $("#rn").value !== "_";
+    }
+    if (roster.length) { fillNames(); $("#rc").onchange = fillNames; $("#rn").onchange = function () { $("#free").hidden = this.value !== "_"; }; }
     $("#go").onclick = function () {
-      var name = $("#nm").value.replace(/\s+/g, " ").trim(), cls = $("#cl").value.replace(/\s+/g, " ").trim().toUpperCase();
-      if (name.length < 3 || name.indexOf(" ") < 0) { toast("Аты-жөніңізді толық жазыңыз (тегі мен аты)"); $("#nm").focus(); return; }
-      if (!cls) { toast("Сыныбыңызды жазыңыз"); $("#cl").focus(); return; }
-      var ph = normPhone($("#ph").value);
-      if ($("#ph").value.trim() && !/^7\d{10}$/.test(ph)) { toast("Телефон нөмірін тексеріңіз (11 сан)"); $("#ph").focus(); return; }
-      save("me", { name: name, cls: cls, ph: ph });
+      var name, cls, ph = "", sid = "";
+      var sel = roster.length ? $("#rn").value : "_";
+      if (sel && sel !== "_") {
+        var st = roster.filter(function (x) { return x.id === sel; })[0];
+        name = st.name; cls = st.cls; sid = st.id;
+      } else if (roster.length && !sel) {
+        toast($("#rc").value ? "Атыңызды таңдаңыз" : "Сыныбыңызды таңдаңыз"); return;
+      } else {
+        name = $("#nm").value.replace(/\s+/g, " ").trim(); cls = normCls($("#cl").value);
+        if (name.length < 3 || name.indexOf(" ") < 0) { toast("Аты-жөніңізді толық жазыңыз (тегі мен аты)"); $("#nm").focus(); return; }
+        if (!cls) { toast("Сыныбыңызды жазыңыз"); $("#cl").focus(); return; }
+        ph = normPhone($("#ph").value);
+        if ($("#ph").value.trim() && !/^7\d{10}$/.test(ph)) { toast("Телефон нөмірін тексеріңіз (11 сан)"); $("#ph").focus(); return; }
+      }
+      save("me", { name: name, cls: cls, ph: ph, sid: sid });
       var order = t.qs.map(function (_, i) { return i; });
-      var run = { name: name, cls: cls, ph: ph, order: t.shuffle ? shuffle(order) : order, ans: {}, cur: 0, start: Date.now() };
+      var run = { name: name, cls: cls, ph: ph, sid: sid, order: t.shuffle ? shuffle(order) : order, ans: {}, cur: 0, start: Date.now() };
       save("run_" + t.id, run);
       testPage(t, run);
     };
@@ -221,7 +251,7 @@
     function finish() {
       clearInterval(timer); timer = null;
       var g = grade(t, run.ans);
-      var res = { test: t.id, title: t.title, week: t.week, name: run.name, cls: run.cls, ph: run.ph || "", ans: ansStr(run.ans, N), got: g.got, total: g.total,
+      var res = { test: t.id, title: t.title, week: t.week, name: run.name, cls: run.cls, ph: run.ph || "", sid: run.sid || "", ans: ansStr(run.ans, N), got: g.got, total: g.total,
         sec: Math.min(Math.round((Date.now() - run.start) / 1000), t.min ? t.min * 60 : 1e9), at: Date.now() };
       var local = Object.assign({ order: run.order, sent: false }, res);
       save("done_" + t.id, local); drop("run_" + t.id);
@@ -311,8 +341,8 @@
   var CACHE = null;   // { weeks, tests, results }
   function data(fresh) {
     if (CACHE && !fresh) return Promise.resolve(CACHE);
-    return Promise.all([DB.weeks(), DB.tests(true), DB.results()]).then(function (r) {
-      CACHE = { weeks: r[0].sort(byOrder), tests: r[1].sort(byOrder), results: r[2] }; return CACHE;
+    return Promise.all([DB.weeks(), DB.tests(true), DB.results(), DB.roster()]).then(function (r) {
+      CACHE = { weeks: r[0].sort(byOrder), tests: r[1].sort(byOrder), results: r[2], roster: r[3] }; return CACHE;
     });
   }
   function adminHome() {
@@ -325,6 +355,7 @@
           r = Object.assign({}, r, regrade(D.tests.filter(function (t) { return t.id === r.test; })[0], r));
           return '<div class="feed"><span><b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.cls) + ' · ' + esc(r.title) + '</span></span><span><b>' + r.got + '/' + r.total + '</b> <span class="muted">' + fmtDate(r.at) + '</span></span></div>';
         }).join("") : '<p class="muted">Әзірге ешкім тапсырмады.</p>') + '</div>' +
+        '<a class="btn sec" href="#admin/students" style="margin-bottom:10px">👥 Оқушылар тізімі (' + D.roster.length + ')</a>' +
         (USER.editor ? '<button class="btn" id="addw">＋ Жаңа апта</button>' : '<p class="muted">👀 Бақылаушы: нәтижелерді көресіз, тесттерді редактор жүктейді.</p>') +
         weeks.map(function (w, i) {
           var list = D.tests.filter(function (t) { return t.week === w.id; });
@@ -445,14 +476,80 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
   function personKey(r) { return (r.name || "").toLowerCase().replace(/\s+/g, " ").trim() + "|" + (r.cls || "").toUpperCase().replace(/\s+/g, ""); }
-  function sortPeople(a, b) { return (a.cls || "").localeCompare(b.cls || "", "kk") || (a.name || "").localeCompare(b.name || "", "kk"); }
+  // Нәтиже қай оқушыға тиесілі (тізімнен таңдаса — sid, әйтпесе аты-жөні + сынып)
+  function rosterIndex(roster) { var R = { byId: {}, byKey: {} }; roster.forEach(function (x) { R.byId[x.id] = x; R.byKey[personKey(x)] = x; }); return R; }
+  function who(r, R) { return (r.sid && R.byId[r.sid]) || R.byKey[personKey(r)] || null; }
+  function testUrl(id) { return location.href.split("#")[0] + "#t/" + id; }
+  function sortPeople(a, b) { return (a.cls || "").localeCompare(b.cls || "", "kk", { numeric: true }) || (a.name || "").localeCompare(b.name || "", "kk"); }
+
+  /* ---------------- кабинет: оқушылар тізімі ---------------- */
+  // Әр жол: «Тегі Аты; 11 А; 8 707 123 45 67» (Excel-ден көшірсе — Tab арқылы да болады)
+  function parseRoster(text, old) {
+    var R = rosterIndex(old || []), list = [], errors = [], seen = {};
+    String(text).replace(/\r/g, "").split("\n").forEach(function (raw, n) {
+      var line = raw.replace(/ /g, " ").trim(); if (!line) return;
+      var p = line.split(/\s*[;\t]\s*/), name, cls, ph;
+      if (p.length >= 2) { name = p[0]; cls = p[1]; ph = p[2] || ""; }
+      else {
+        var m = line.match(/^(.+?)\s+(\d{1,2}\s*[^\s\d,]?)\s*,?\s*(\+?[\d\s()-]{10,})?$/);
+        if (!m) { errors.push((n + 1) + "-жол: «Аты-жөні; Сынып; Телефон» түрінде жазыңыз."); return; }
+        name = m[1]; cls = m[2]; ph = m[3] || "";
+      }
+      name = name.replace(/\s+/g, " ").replace(/,$/, "").trim(); cls = normCls(cls);
+      var d = normPhone(ph);
+      if (name.length < 3) { errors.push((n + 1) + "-жол: аты-жөні жоқ."); return; }
+      if (!cls) { errors.push((n + 1) + "-жол: сыныбы жоқ."); return; }
+      if (ph.trim() && !/^7\d{10}$/.test(d)) { errors.push((n + 1) + "-жол: телефон дұрыс емес (" + ph.trim() + ")."); d = ""; }
+      var x = { name: name, cls: cls, ph: d }, k = personKey(x);
+      if (seen[k]) { errors.push((n + 1) + "-жол: " + name + " (" + cls + ") екі рет жазылған."); return; }
+      seen[k] = 1;
+      var prev = R.byKey[k];
+      x.id = prev ? prev.id : Math.random().toString(36).slice(2, 10);
+      list.push(x);
+    });
+    return { list: list, errors: errors };
+  }
+  function rosterText(list) { return list.slice().sort(sortPeople).map(function (x) { return x.name + "; " + x.cls + "; " + (x.ph ? "+" + x.ph : ""); }).join("\n"); }
+  function studentsPage() {
+    loading();
+    data(true).then(function (D) {
+      var groups = {}; D.roster.forEach(function (x) { (groups[x.cls] = groups[x.cls] || []).push(x); });
+      app.innerHTML = '<a href="#admin" class="muted">‹ Кабинет</a><h1>👥 Оқушылар тізімі</h1>' +
+        '<div class="card"><p class="muted">Әр жолға бір оқушы: <b>Аты-жөні; Сынып; Телефон</b>. Excel-ден үш бағанды көшіріп қоюға да болады. ' +
+        'Оқушы тест бастарда өз атын осы тізімнен таңдайды — сонда кім тапсырмағаны дәл көрінеді.</p>' +
+        '<pre>Сәрсенова Айгерім; 11 А; 8 707 123 45 67\nӘлиев Нұрсұлтан; 11 Б; 87011234567</pre>' +
+        '<textarea id="ros" style="margin-top:10px;min-height:240px" placeholder="Аты-жөні; Сынып; Телефон">' + esc(rosterText(D.roster)) + '</textarea>' +
+        '<div id="rchk" style="margin-top:8px"></div><button class="btn" id="rsv" style="margin-top:10px">Сақтау</button></div>' +
+        Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, "kk", { numeric: true }); }).map(function (c) {
+          return '<div class="card"><h2>' + esc(c) + ' <span class="tag">' + groups[c].length + '</span></h2>' + groups[c].sort(sortPeople).map(function (x) {
+            return '<div class="feed"><span>' + esc(x.name) + '</span>' + (x.ph ? '<a class="btn sec mini" target="_blank" rel="noopener" href="' + waLink(x.ph, "Сәлеметсіз бе, " + x.name + "!") + '">💬 +' + esc(x.ph) + '</a>' : '<span class="muted">нөмір жоқ</span>') + '</div>';
+          }).join("") + '</div>';
+        }).join("");
+      var parsed = null;
+      function check() {
+        parsed = parseRoster($("#ros").value, D.roster);
+        var noPh = parsed.list.filter(function (x) { return !x.ph; }).length;
+        $("#rchk").innerHTML = (parsed.errors.length ? '<div class="err">⚠️ ' + parsed.errors.map(esc).join("\n⚠️ ") + '</div>' : '') +
+          '<span class="tag ' + (parsed.errors.length ? 'bad' : 'ok') + '">' + parsed.list.length + ' оқушы' + (noPh ? ' · ' + noPh + ' нөмірсіз' : '') + '</span>';
+      }
+      $("#ros").oninput = check; check();
+      $("#rsv").onclick = function () {
+        if (parsed.errors.length && !confirm("Ескертулері бар жолдар сақталмайды. Сонда да сақтайсыз ба?")) return;
+        var b = this; b.disabled = true; b.textContent = "Сақталуда…";
+        DB.saveRoster(parsed.list).then(function () { CACHE = null; toast("Сақталды ✓"); studentsPage(); }, function (e) { toast(e.message); b.disabled = false; b.textContent = "Сақтау"; });
+      };
+    }, fail);
+  }
 
   function testResults(id) {
     loading();
     data(true).then(function (D) {
       var t = D.tests.filter(function (x) { return x.id === id; })[0];
-      var rs = D.results.filter(function (r) { return r.test === id; }).map(function (r) { return Object.assign({}, r, regrade(t, r)); });
-      var classes = rs.map(function (r) { return r.cls; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).sort();
+      var R = rosterIndex(D.roster);
+      var rs = D.results.filter(function (r) { return r.test === id; }).map(function (r) {
+        var st = who(r, R); return Object.assign({}, r, regrade(t, r), { ph: r.ph || (st && st.ph) || "", sid: st ? st.id : "" });
+      });
+      var classes = rs.map(function (r) { return r.cls; }).concat(D.roster.map(function (x) { return x.cls; })).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).sort();
       var title = t ? t.title : (rs[0] && rs[0].title) || "Тест";
       var filter = "";
       function draw() {
@@ -471,6 +568,22 @@
           (perQ.length && list.length ? '<h2 style="margin-top:20px">Сұрақтар бойынша (дұрыс жауап берген %)</h2><div class="dots">' + perQ.map(function (p, i) {
             return '<button class="' + (p >= 70 ? 'g' : p < 40 ? 'b' : 'done') + '" title="' + (i + 1) + '-сұрақ: ' + p + '%" style="width:auto;padding:0 8px">' + (i + 1) + ': ' + p + '%</button>';
           }).join("") + '</div><p class="muted">Қызыл — көп оқушы қате жауап берген сұрақтар.</p>' : '');
+        // Тапсырмағандар — тізімдегі, бірақ нәтижесі жоқ оқушылар
+        var doneIds = {}; rs.forEach(function (r) { if (r.sid) doneIds[r.sid] = 1; });
+        var miss = D.roster.filter(function (x) { return !doneIds[x.id] && (!filter || x.cls === filter); }).sort(sortPeople);
+        function remMsg(x) { return "Сәлеметсіз бе, " + x.name + "! «" + title + "» тестін әлі тапсырмадыңыз. Мына сілтеме арқылы тапсырыңыз:\n" + testUrl(id); }
+        function sentAt(x) { return load("rem_" + id + "_" + x.id); }
+        var queue = miss.filter(function (x) { return x.ph && !sentAt(x); });
+        $("#miss").innerHTML = !D.roster.length ? '<h2>⏰ Тапсырмағандар</h2><p class="muted">Тапсырмағандарды көру үшін <a href="#admin/students">оқушылар тізімін</a> толтырыңыз.</p>' :
+          '<h2>⏰ Тапсырмағандар: ' + miss.length + '</h2>' + (miss.length ? (queue.length ? '<button class="btn" id="nextRem">💬 Кезекпен еске салу (' + queue.length + ' оқушы қалды)</button><p class="muted">Әр басқан сайын келесі оқушыға WhatsApp-та дайын хабарлама ашылады — «Жіберу» басып, осы бетке қайта оралыңыз.</p>' : '') +
+          miss.map(function (x) {
+            var at = sentAt(x);
+            return '<div class="feed"><span><b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.cls) + '</span>' + (at ? ' <span class="tag ok">✓ ' + fmtDate(at) + '</span>' : '') + '</span>' +
+              (x.ph ? '<a class="btn sec mini" data-rem="' + x.id + '" target="_blank" rel="noopener" href="' + waLink(x.ph, remMsg(x)) + '">💬</a>' : '<span class="muted">нөмір жоқ</span>') + '</div>';
+          }).join("") : '<p class="muted">Бәрі тапсырды 🎉</p>');
+        function mark(x) { save("rem_" + id + "_" + x.id, Date.now()); }
+        $$("[data-rem]").forEach(function (a) { a.onclick = function () { mark(R.byId[a.dataset.rem]); setTimeout(draw, 300); }; });
+        if ($("#nextRem")) $("#nextRem").onclick = function () { var x = queue[0]; window.open(waLink(x.ph, remMsg(x)), "_blank"); mark(x); setTimeout(draw, 300); };
         $$("[data-del]").forEach(function (b) { b.onclick = function () {
           if (!confirm("Бұл нәтижені өшіресіз бе?")) return;
           DB.delResult(b.dataset.del).then(function () { rs = rs.filter(function (r) { return r.id !== b.dataset.del; }); CACHE = null; draw(); }, function (e) { toast(e.message); });
@@ -478,7 +591,8 @@
       }
       app.innerHTML = '<a href="#admin" class="muted">‹ Кабинет</a><h1>' + esc(title) + '</h1>' +
         '<div class="card">' + (classes.length > 1 ? '<select id="cf"><option value="">Барлық сынып</option>' + classes.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join("") + '</select>' : '') +
-        '<div id="body"></div><div class="row" style="margin-top:12px"><button class="btn sec" id="xl">⬇️ Excel</button><button class="btn ghost" id="rf">↻ Жаңарту</button></div></div>';
+        '<div id="body"></div><div class="row" style="margin-top:12px"><button class="btn sec" id="xl">⬇️ Excel</button><button class="btn ghost" id="rf">↻ Жаңарту</button></div></div>' +
+        '<div class="card" id="miss"></div>';
       if ($("#cf")) $("#cf").onchange = function () { filter = this.value; draw(); };
       $("#rf").onclick = function () { testResults(id); };
       $("#xl").onclick = function () {
@@ -498,10 +612,11 @@
       var w = D.weeks.filter(function (x) { return x.id === wid; })[0];
       var tests = D.tests.filter(function (t) { return t.week === wid; });
       var byId = {}; tests.forEach(function (t) { byId[t.id] = t; });
-      var people = {};
+      var R = rosterIndex(D.roster), people = {};
+      D.roster.forEach(function (x) { people["s:" + x.id] = { name: x.name, cls: x.cls, ph: x.ph, s: {} }; });
       D.results.filter(function (r) { return byId[r.test]; }).slice().reverse().forEach(function (r) {   // ескісінен жаңасына: бірінші тапсырғаны қалады
-        var k = personKey(r); people[k] = people[k] || { name: r.name, cls: r.cls, s: {} };
-        if (r.ph) people[k].ph = r.ph;
+        var st = who(r, R), k = st ? "s:" + st.id : personKey(r); people[k] = people[k] || { name: r.name, cls: r.cls, s: {} };
+        if (r.ph && !people[k].ph) people[k].ph = r.ph;
         if (!people[k].s[r.test]) people[k].s[r.test] = regrade(byId[r.test], r);
       });
       var rows = Object.keys(people).map(function (k) { return people[k]; }).sort(sortPeople);
