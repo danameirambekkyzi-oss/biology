@@ -2,7 +2,8 @@
  * Апталық тесттер — жеңіл платформа.
  *   Оқушы: басты бет → апта → тест → аты-жөні, сынып → тапсырады → нәтиже мұғалімге кетеді.
  *   Кабинет (#admin): апта қосу, тест жүктеу (мәтін немесе Word), оқушылардың балдары, Excel.
- *   Кабинетке тек firestore.rules → liteAdmin() тізіміндегі email-дер кіреді (BioҰБТ аккаунттарынан бөлек).
+ *   Кабинетке тек firestore.rules тізіміндегі email-дер кіреді (BioҰБТ аккаунттарынан бөлек):
+ *   редактор — тест жүктейді; бақылаушы — тек балдарды көреді, оқушыларға WhatsApp арқылы жазады.
  * Сервер — db.js (window.LiteDB).
  */
 (function () {
@@ -21,6 +22,9 @@
   function drop(k) { try { localStorage.removeItem(P + k); } catch (e) {} }
   function toast(t) { var d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2500); }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // Телефон: 8 707 123 45 67 / +7 707… → 77071234567 (WhatsApp үшін)
+  function normPhone(v) { var d = String(v || "").replace(/\D/g, ""); if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1); if (d.length === 10) d = "7" + d; return d; }
+  function waLink(ph, text) { return "https://wa.me/" + ph + "?text=" + encodeURIComponent(text); }
   function pad(n) { return ("0" + n).slice(-2); }
   function fmtDate(ms) { var d = new Date(ms); return pad(d.getDate()) + "." + pad(d.getMonth() + 1) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
   function fmtSec(s) { return Math.floor(s / 60) + " мин " + (s % 60) + " с"; }
@@ -96,6 +100,7 @@
       if (!USER) return loginPage();
       if (!USER.admin) return notAdmin();
       var p = h.split("/");
+      if ((p[1] === "new" || p[1] === "edit") && !USER.editor) { location.hash = "#admin"; return; }
       if (p[1] === "new") return editTest(null, p[2]);
       if (p[1] === "edit") return editTest(p[2]);
       if (p[1] === "res") return testResults(p[2]);
@@ -158,14 +163,17 @@
       '<p class="muted">Тестті бір рет тапсырасыз. Нәтижеңіз мұғалімге автоматты түрде жіберіледі.</p>' +
       '<label for="nm">Аты-жөніңіз</label><input id="nm" autocomplete="name" placeholder="Мысалы: Сәрсенова Айгерім" value="' + esc(me.name || "") + '">' +
       '<label for="cl">Сыныбыңыз</label><input id="cl" placeholder="Мысалы: 11 А" value="' + esc(me.cls || "") + '">' +
+      '<label for="ph">Телефон (WhatsApp) <span class="muted">— міндетті емес</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="8 7XX XXX XX XX" value="' + esc(me.ph || "") + '">' +
       '<button class="btn" id="go" style="margin-top:16px">Тестті бастау</button></div>';
     $("#go").onclick = function () {
       var name = $("#nm").value.replace(/\s+/g, " ").trim(), cls = $("#cl").value.replace(/\s+/g, " ").trim().toUpperCase();
       if (name.length < 3 || name.indexOf(" ") < 0) { toast("Аты-жөніңізді толық жазыңыз (тегі мен аты)"); $("#nm").focus(); return; }
       if (!cls) { toast("Сыныбыңызды жазыңыз"); $("#cl").focus(); return; }
-      save("me", { name: name, cls: cls });
+      var ph = normPhone($("#ph").value);
+      if ($("#ph").value.trim() && !/^7\d{10}$/.test(ph)) { toast("Телефон нөмірін тексеріңіз (11 сан)"); $("#ph").focus(); return; }
+      save("me", { name: name, cls: cls, ph: ph });
       var order = t.qs.map(function (_, i) { return i; });
-      var run = { name: name, cls: cls, order: t.shuffle ? shuffle(order) : order, ans: {}, cur: 0, start: Date.now() };
+      var run = { name: name, cls: cls, ph: ph, order: t.shuffle ? shuffle(order) : order, ans: {}, cur: 0, start: Date.now() };
       save("run_" + t.id, run);
       testPage(t, run);
     };
@@ -213,7 +221,7 @@
     function finish() {
       clearInterval(timer); timer = null;
       var g = grade(t, run.ans);
-      var res = { test: t.id, title: t.title, week: t.week, name: run.name, cls: run.cls, ans: ansStr(run.ans, N), got: g.got, total: g.total,
+      var res = { test: t.id, title: t.title, week: t.week, name: run.name, cls: run.cls, ph: run.ph || "", ans: ansStr(run.ans, N), got: g.got, total: g.total,
         sec: Math.min(Math.round((Date.now() - run.start) / 1000), t.min ? t.min * 60 : 1e9), at: Date.now() };
       var local = Object.assign({ order: run.order, sent: false }, res);
       save("done_" + t.id, local); drop("run_" + t.id);
@@ -317,22 +325,23 @@
           r = Object.assign({}, r, regrade(D.tests.filter(function (t) { return t.id === r.test; })[0], r));
           return '<div class="feed"><span><b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.cls) + ' · ' + esc(r.title) + '</span></span><span><b>' + r.got + '/' + r.total + '</b> <span class="muted">' + fmtDate(r.at) + '</span></span></div>';
         }).join("") : '<p class="muted">Әзірге ешкім тапсырмады.</p>') + '</div>' +
-        '<button class="btn" id="addw">＋ Жаңа апта</button>' +
+        (USER.editor ? '<button class="btn" id="addw">＋ Жаңа апта</button>' : '<p class="muted">👀 Бақылаушы: нәтижелерді көресіз, тесттерді редактор жүктейді.</p>') +
         weeks.map(function (w, i) {
           var list = D.tests.filter(function (t) { return t.week === w.id; });
           return '<details class="card week"' + (i === 0 ? ' open' : '') + '><summary><span>' + esc(w.title) + '</span><span class="arrow">›</span></summary>' +
             list.map(function (t) {
               return '<div class="item" style="cursor:default"><div><b>' + esc(t.title) + (t.open ? '' : ' <span class="tag bad">жабық</span>') + '</b>' +
                 '<span class="muted">' + t.n + ' сұрақ' + (t.min ? ' · ' + t.min + ' мин' : '') + ' · тапсырған: <b>' + (cnt[t.id] || 0) + '</b></span><br>' +
-                '<a class="btn sec mini" href="#admin/res/' + t.id + '">Нәтижелер</a><a class="btn ghost mini" href="#admin/edit/' + t.id + '">Өзгерту</a>' +
-                '<button class="btn ghost mini" data-tog="' + t.id + '">' + (t.open ? 'Жабу' : 'Ашу') + '</button><button class="btn ghost mini" data-link="' + t.id + '">Сілтеме</button></div></div>';
+                '<a class="btn sec mini" href="#admin/res/' + t.id + '">Нәтижелер</a>' +
+                (USER.editor ? '<a class="btn ghost mini" href="#admin/edit/' + t.id + '">Өзгерту</a><button class="btn ghost mini" data-tog="' + t.id + '">' + (t.open ? 'Жабу' : 'Ашу') + '</button>' : '') +
+                '<button class="btn ghost mini" data-link="' + t.id + '">Сілтеме</button></div></div>';
             }).join("") +
-            '<a class="btn mini" href="#admin/new/' + w.id + '">＋ Тест қосу</a>' + (list.length ? '<a class="btn sec mini" href="#admin/week/' + w.id + '">📊 Апта журналы</a>' : '') +
-            '<button class="btn ghost mini" data-ren="' + w.id + '">Атауын өзгерту</button>' + (list.length ? '' : '<button class="btn ghost mini" data-delw="' + w.id + '">Өшіру</button>') +
+            (USER.editor ? '<a class="btn mini" href="#admin/new/' + w.id + '">＋ Тест қосу</a>' : '') + (list.length ? '<a class="btn sec mini" href="#admin/week/' + w.id + '">📊 Апта журналы</a>' : '') +
+            (USER.editor ? '<button class="btn ghost mini" data-ren="' + w.id + '">Атауын өзгерту</button>' + (list.length ? '' : '<button class="btn ghost mini" data-delw="' + w.id + '">Өшіру</button>') : '') +
             '</details>';
-        }).join("") + (weeks.length ? '' : '<p class="muted center">Алдымен апта қосыңыз.</p>');
+        }).join("") + (weeks.length ? '' : '<p class="muted center">' + (USER.editor ? 'Алдымен апта қосыңыз.' : 'Әзірге апта жоқ.') + '</p>');
       $("#out").onclick = function (e) { e.preventDefault(); DB.logout().then(function () { location.hash = ""; }); };
-      $("#addw").onclick = function () {
+      if ($("#addw")) $("#addw").onclick = function () {
         var title = prompt("Апта атауы:", (D.weeks.length + 1) + "-апта"); if (!title || !title.trim()) return;
         var order = D.weeks.reduce(function (m, w) { return Math.max(m, w.order || 0); }, 0) + 1;
         DB.saveWeek({ title: title.trim(), order: order, at: Date.now() }).then(adminHome, function (e) { toast(e.message); });
@@ -455,9 +464,9 @@
           (list.length ? '<div class="scroll"><table class="tbl"><tr><th>#</th><th>Аты-жөні</th><th>Сынып</th><th>Балл</th><th>%</th><th>Уақыт</th><th>Күні</th><th></th></tr>' +
           list.map(function (r, i) {
             var pct = Math.round(r.got / r.total * 100);
-            return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + (seen[personKey(r)] > 1 ? ' <span class="tag bad" title="Бірнеше рет тапсырған">×' + seen[personKey(r)] + '</span>' : '') + '</td><td>' + esc(r.cls) + '</td>' +
+            return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + (seen[personKey(r)] > 1 ? ' <span class="tag bad" title="Бірнеше рет тапсырған">×' + seen[personKey(r)] + '</span>' : '') + (r.ph ? '<br><a class="btn sec mini" target="_blank" rel="noopener" title="+' + esc(r.ph) + '" href="' + waLink(r.ph, "Сәлеметсіз бе, " + r.name + "! «" + title + "» тестінің нәтижесі: " + r.got + "/" + r.total + " (" + pct + "%).") + '">💬 WhatsApp</a>' : '') + '</td><td>' + esc(r.cls) + '</td>' +
               '<td><b>' + r.got + '/' + r.total + '</b></td><td><span class="tag ' + (pct >= 50 ? 'ok' : 'bad') + '">' + pct + '%</span></td><td>' + fmtSec(r.sec || 0) + '</td><td>' + fmtDate(r.at) + '</td>' +
-              '<td><button class="btn ghost mini" data-del="' + r.id + '" title="Өшіру">✕</button></td></tr>';
+              '<td>' + (USER.editor ? '<button class="btn ghost mini" data-del="' + r.id + '" title="Өшіру">✕</button>' : '') + '</td></tr>';
           }).join("") + '</table></div>' : '<p class="muted">Әзірге ешкім тапсырмады.</p>') +
           (perQ.length && list.length ? '<h2 style="margin-top:20px">Сұрақтар бойынша (дұрыс жауап берген %)</h2><div class="dots">' + perQ.map(function (p, i) {
             return '<button class="' + (p >= 70 ? 'g' : p < 40 ? 'b' : 'done') + '" title="' + (i + 1) + '-сұрақ: ' + p + '%" style="width:auto;padding:0 8px">' + (i + 1) + ': ' + p + '%</button>';
@@ -474,8 +483,8 @@
       $("#rf").onclick = function () { testResults(id); };
       $("#xl").onclick = function () {
         var list = rs.filter(function (r) { return !filter || r.cls === filter; }).sort(sortPeople);
-        csv([["Аты-жөні", "Сынып", "Балл", "Барлығы", "%", "Уақыт (мин)", "Күні", "Жауаптары"]].concat(list.map(function (r) {
-          return [r.name, r.cls, r.got, r.total, Math.round(r.got / r.total * 100), Math.round((r.sec || 0) / 6) / 10, fmtDate(r.at), r.ans];
+        csv([["Аты-жөні", "Сынып", "Телефон", "Балл", "Барлығы", "%", "Уақыт (мин)", "Күні", "Жауаптары"]].concat(list.map(function (r) {
+          return [r.name, r.cls, r.ph ? "+" + r.ph : "", r.got, r.total, Math.round(r.got / r.total * 100), Math.round((r.sec || 0) / 6) / 10, fmtDate(r.at), r.ans];
         })), title + (filter ? " " + filter : ""));
       };
       draw();
@@ -492,6 +501,7 @@
       var people = {};
       D.results.filter(function (r) { return byId[r.test]; }).slice().reverse().forEach(function (r) {   // ескісінен жаңасына: бірінші тапсырғаны қалады
         var k = personKey(r); people[k] = people[k] || { name: r.name, cls: r.cls, s: {} };
+        if (r.ph) people[k].ph = r.ph;
         if (!people[k].s[r.test]) people[k].s[r.test] = regrade(byId[r.test], r);
       });
       var rows = Object.keys(people).map(function (k) { return people[k]; }).sort(sortPeople);
@@ -500,16 +510,16 @@
         (rows.length ? '<div class="scroll"><table class="tbl"><tr><th>Аты-жөні</th><th>Сынып</th>' + tests.map(function (t) { return '<th>' + esc(t.title) + '</th>'; }).join("") + '<th>Жиыны</th></tr>' +
           rows.map(function (p) {
             var got = 0, tot = 0;
-            return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.cls) + '</td>' + tests.map(function (t) {
+            return '<tr><td>' + (p.ph ? '<a target="_blank" rel="noopener" href="' + waLink(p.ph, "Сәлеметсіз бе, " + p.name + "!") + '">' + esc(p.name) + ' 💬</a>' : esc(p.name)) + '</td><td>' + esc(p.cls) + '</td>' + tests.map(function (t) {
               var s = p.s[t.id]; if (!s) return '<td class="muted">—</td>';
               got += s.got; tot += s.total; return '<td><b>' + s.got + '</b>/' + s.total + '</td>';
             }).join("") + '<td><b>' + got + '</b>' + (tot ? ' (' + Math.round(got / tot * 100) + '%)' : '') + '</td></tr>';
           }).join("") + '</table></div>' : '<p class="muted">Әзірге ешкім тапсырмады.</p>') +
         '<button class="btn sec" id="xl" style="margin-top:12px">⬇️ Excel</button></div>';
       $("#xl").onclick = function () {
-        csv([["Аты-жөні", "Сынып"].concat(tests.map(function (t) { return t.title; }), ["Жиыны", "%"])].concat(rows.map(function (p) {
+        csv([["Аты-жөні", "Сынып", "Телефон"].concat(tests.map(function (t) { return t.title; }), ["Жиыны", "%"])].concat(rows.map(function (p) {
           var got = 0, tot = 0, cells = tests.map(function (t) { var s = p.s[t.id]; if (!s) return ""; got += s.got; tot += s.total; return s.got; });
-          return [p.name, p.cls].concat(cells, [got, tot ? Math.round(got / tot * 100) : ""]);
+          return [p.name, p.cls, p.ph ? "+" + p.ph : ""].concat(cells, [got, tot ? Math.round(got / tot * 100) : ""]);
         })), w ? w.title : "Апта");
       };
     }, fail);

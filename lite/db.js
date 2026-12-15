@@ -2,8 +2,9 @@
  * Жеңіл тест платформасының сервері — BioҰБТ сайтымен бір Firebase жобасы (js/config.js → firebase).
  *   lite_weeks/{id}   — апталар { title, order, at }
  *   lite_tests/{id}   — тесттер { week, title, min, open, qs: [{ q, o: [..], m }], k, n, at }
- *   lite_results/{id} — оқушы нәтижелері { test, title, week, name, cls, ans, got, total, sec, at }
- * Кабинет — BioҰБТ аккаунттарынан бөлек: email + құпия сөз, рұқсат етілген email тізімі ../firestore.rules ішінде (liteAdmin).
+ *   lite_results/{id} — оқушы нәтижелері { test, title, week, name, cls, ph, ans, got, total, sec, at }
+ * Кабинет — BioҰБТ аккаунттарынан бөлек: email + құпия сөз. Рөлдер ../firestore.rules ішінде:
+ *   liteEditor (тест жүктейді) және бақылаушы (тек нәтиже көреді).
  * Бөлек Firebase app ("lite") — BioҰБТ-тағы кіру мұнда араласпайды.
  */
 const V = "10.12.2";
@@ -42,11 +43,13 @@ async function save(n, obj) {
 // Кабинетке рұқсат бар ма — серверден тексереміз (ережедегі email тізімі)
 async function state(u) {
   if (!u) return null;
-  let admin = false;
+  let admin = false, editor = false;
   if (u.emailVerified) {
-    try { await u.getIdToken(true); await F.getDocs(F.query(col("lite_results"), F.limit(1))); admin = true; } catch (e) { /* рұқсат жоқ */ }
+    await u.getIdToken(true).catch(() => {});
+    const can = p => F.getDoc(ref("lite_role", p)).then(() => true, () => false);
+    [editor, admin] = await Promise.all([can("editor"), can("viewer")]);
   }
-  return { uid: u.uid, email: u.email, verified: u.emailVerified, admin };
+  return { uid: u.uid, email: u.email, verified: u.emailVerified, admin: admin || editor, editor };
 }
 
 window.LiteDB = {
