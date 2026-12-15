@@ -995,7 +995,7 @@
     const best = tid => { const h = u.history.filter(x => x.testId === tid); if (!h.length) return null; const b = h.reduce((a, x) => (x.score || 0) > (a.score || 0) ? x : a); return `${b.score}/${b.max}`; };
     const tests = ch ? `${ch.note ? `<div class="card ch-note">${ic("bulb", 24)}<span>${esc(ch.note)}</span></div>` : ""}
       ${ch.tests.length > 1 ? `<p class="hint" style="margin:-4px 0 10px">${u.role === "teacher" ? "Мұғалім аккаунты: барлық тесттер ашық." : "Тесттер ретімен ашылады: алдыңғы тестті тапсырсаң, келесісі ашылады."}</p>` : ""}
-      <div class="grid g-3 ch-tests">${ch.tests.map((t, k) => { const b = best(t.id), paid = k > 0 && !t.free && !hasPremium(u),  // бақылау тесттері де — премиум (free: true — бәріне тегін)
+      <div class="grid g-3 ch-tests">${ch.tests.map((t, k) => { if (!canSee(u, t)) return ""; const b = best(t.id), paid = k > 0 && !t.free && !hasPremium(u),  // бақылау тесттері де — премиум (free: true — бәріне тегін)
           open = !paid && (k === 0 || t.exam || u.role === "teacher" || u.history.some(h => h.testId === ch.tests[k - 1].id)); return `
         <div class="card test-card ${open ? "" : "locked"} ${paid ? "paid" : ""}"><div class="tc-top"><b>${esc(t.title)}</b>${t.secret ? `<span class="tag t-multi">${ic("lock", 14)} Тек сізге көрінеді</span>` : ""}${t.exam && !paid ? `<span class="tc-tags"><span class="tag t-context">${ic("clock", 14)} Бақылау тесті</span>${t.free ? `<span class="tag t-single">Тегін</span>` : PREMIUM ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : ""}</span>` : t.exam && PREMIUM ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : b != null && !paid ? `<span class="tag t-single">Ең жақсы: ${b}</span>` : PREMIUM && k === 0 ? `<span class="tag t-single">Тегін</span>` : PREMIUM && (paid || open) ? `<span class="tag t-multi">${ic("star", 14)} Премиум</span>` : open ? "" : `<span class="tag">${ic("lock", 14)} Құлыптаулы</span>`}</div>
           <small class="muted">${t.questions.length} тапсырма · бір жауапты, ${t.questions.some(q => q.type === "context") ? "контекстік, " : ""}көп жауапты${t.questions.some(q => q.type === "match") ? ", сәйкестендіру" : ""}${t.questions.some(q => q.type === "write") ? ", жазып жауап беру" : ""}</small>
@@ -1425,6 +1425,8 @@
   const CLASS_KZ = { "ә": "а", "і": "и", "ң": "н", "ғ": "г", "ү": "у", "ұ": "у", "қ": "к", "ө": "о", "һ": "х", "ё": "е", "й": "и" };
   const nameHashes = t => String(t || "").toLowerCase().replace(/[әіңғүұқөһёй]/g, c => CLASS_KZ[c]).replace(/дж/g, "ж").replace(/[^0-9a-zа-я]+/g, " ").trim()
     .split(" ").filter(Boolean).map(w => cyrb53(CLASS_SALT + w).toString(36));
+  // only: "ХБ2" — тест тек сол сыныптың тізіміндегі оқушыларға (және мұғалімге) көрінеді
+  const canSee = (u, t) => !t.only || u.role === "teacher" || (CLASSES[t.only] && classMatch([{ id: u.id, name: u.name, email: u.email }])[t.only].ids.length > 0);
   function classMatch(list) {  // {ХБ4: {ids, miss: ["5. Г.Ж."]}}
     const hs = list.map(x => ({ id: x.id, h: nameHashes(x.name), e: x.email ? cyrb53(CLASS_SALT + "@" + String(x.email).trim().toLowerCase()).toString(36) : "" })), out = {};
     Object.keys(CLASSES).forEach(n => { const r = { ids: [], miss: [] };
@@ -1798,7 +1800,7 @@
     SQ_LOC = {};
     const add = (qs, where) => qs.forEach((q, i) => (SQ_LOC[q.id] = SQ_LOC[q.id] || []).push({ where, num: i + 1 }));
     FOLDERS.forEach(f => f.tests.forEach(t => add(t.questions, `${f.title} · ${t.title}`)));
-    CHAPTERS.forEach(c => c.tests.forEach(t => add(t.questions, `Тараулық тест · ${modTitle(c.module)} · ${t.title}`)));
+    CHAPTERS.forEach(c => c.tests.forEach(t => !t.only && add(t.questions, `Тараулық тест · ${modTitle(c.module)} · ${t.title}`)));
     return SQ_LOC;
   }
   function sqSearch(text) {
@@ -1942,6 +1944,7 @@
     if (mode === "ch") {
       const t = CH_TESTS.find(x => x.id === id); if (!t) return;
       const k = t.chapter.tests.findIndex(x => x.id === t.id);
+      if (!canSee(u, t)) return;
       if (t.exam && k > 0 && !t.free && !hasPremium(u)) return upgradeModal(`${t.title} — премиум тест.`);
       // Бақылау тесті: премиум оқушыларға алдыңғы тестсіз ашық, әр бастағанда сұрақтардың реті (бір түрлі сұрақтар өз ішінде) және нұсқалардың реті әртүрлі
       if (t.exam) return startTest({ mode: "topic", testId: t.id, title: t.title, questions: shuffleRuns(t.questions).map(q => shuffleOpts(q)), instant: false, module: t.chapter.module, exam: true, timeLimit: t.timeLimit || 0 });
@@ -2527,7 +2530,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612150556")
+    import("./cloud.js?v=202612150702")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

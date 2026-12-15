@@ -25147,7 +25147,8 @@ window.CHAPTER_TESTS = [
       ]
      }
     ],
-    "free": true
+    "free": true,
+    "only": "ХБ2"
    }
   ]
  },
