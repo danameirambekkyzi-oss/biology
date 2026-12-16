@@ -16755,7 +16755,6 @@ window.CHAPTER_TESTS = [
        "Биллирубин"
       ],
       "correct": [
-       1,
        3
       ]
      },
