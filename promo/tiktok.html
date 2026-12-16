@@ -1,0 +1,310 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/font.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#120B2E;font-family:"Montserrat",sans-serif}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:linear-gradient(180deg,#1C1146 0%,#130C30 55%,#0E0824 100%)}
+.abs{position:absolute;left:0;top:0;will-change:transform,opacity,filter}
+.blob{position:absolute;left:0;top:0;border-radius:50%;filter:blur(150px)}
+#grid{position:absolute;inset:-200px;background-image:linear-gradient(rgba(167,139,250,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(167,139,250,.06) 1px,transparent 1px);background-size:90px 90px}
+.title{font-weight:900;color:#fff;text-align:center;white-space:nowrap;letter-spacing:-1.5px;line-height:1.02}
+.grad{background:linear-gradient(100deg,#C4B5FD,#F472B6 55%,#FBCFE8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-weight:700;color:#E9D5FF;font-size:46px;text-align:center;line-height:1.2}
+.pain{width:900px;display:flex;align-items:center;gap:30px;padding:34px 40px;border-radius:36px;background:rgba(255,255,255,.08);border:2px solid rgba(248,113,113,.45);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.pain i{font-style:normal;flex:none;width:86px;height:86px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:50px;background:rgba(248,113,113,.18)}
+.pain b{font-size:50px;font-weight:800;color:#fff;line-height:1.15}
+.pain b em{font-style:normal;color:#FCA5A5}
+.phone{background:#0b0b12;border-radius:66px;padding:16px;box-shadow:0 0 0 3px #3b3850 inset,0 0 0 1px #000,0 40px 90px rgba(0,0,0,.5),0 0 140px rgba(236,72,153,.28)}
+.phone .view{position:relative;width:819px;height:1401px;overflow:hidden;border-radius:52px;background:#F6F4FF}
+.phone iframe{width:390px;height:667px;border:0;transform:scale(2.1);transform-origin:0 0;display:block}
+.glare{position:absolute;inset:0;border-radius:52px;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);background-size:300% 100%;opacity:0}
+.cap{width:1040px;text-align:center}
+.cap .k{display:inline-flex;align-items:center;gap:16px;font:800 32px Montserrat;color:#fff;padding:8px 26px 8px 8px;border-radius:34px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);margin-bottom:14px}
+.cap .k i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7C3AED,#EC4899)}
+.cap h2{font-size:64px;line-height:1.05;font-weight:900;color:#fff;letter-spacing:-1px}
+.cap p{font-size:32px;font-weight:700;color:#C4B5FD;margin-top:10px}
+.cta{font-size:52px;font-weight:800;color:#fff;padding:34px 66px;border-radius:64px;background:linear-gradient(135deg,#EC4899,#F472B6);box-shadow:0 18px 50px rgba(236,72,153,.5);white-space:nowrap;overflow:hidden}
+.cta i{position:absolute;top:-20px;bottom:-20px;width:120px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-20deg)}
+.logo{width:220px;height:220px;border-radius:56px;background:#fff;padding:18px;object-fit:contain;box-shadow:0 30px 80px rgba(124,58,237,.55)}
+.chipz{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;width:980px}
+.chipz span{font:800 38px Montserrat;color:#fff;padding:16px 30px;border-radius:40px;background:rgba(255,255,255,.09);border:2px solid rgba(196,181,253,.35)}
+/* TikTok subtitles */
+#subs{position:absolute;left:0;top:0;width:1080px;text-align:center;z-index:40;pointer-events:none}
+#subs .line{display:inline-block;max-width:980px;padding:14px 30px 18px;border-radius:30px;background:rgba(12,6,30,.72);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#subs .w{display:inline-block;font:900 66px/1.18 Montserrat;color:#fff;margin:0 10px;letter-spacing:-.5px;-webkit-text-stroke:2px rgba(0,0,0,.35);text-shadow:0 4px 0 rgba(0,0,0,.35)}
+#subs .w.on{color:#FDE047}
+#subs .w.past{color:#fff}
+#cursor{position:absolute;left:0;top:0;width:0;height:0;z-index:30}
+#cursor svg{position:absolute;left:-6px;top:-4px;width:52px;height:52px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+#ring{position:absolute;left:0;top:0;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:4px solid rgba(236,72,153,.9);background:rgba(236,72,153,.14);box-shadow:0 0 24px rgba(236,72,153,.45)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:55;pointer-events:none}
+#fade{position:absolute;inset:0;background:#000;opacity:0;z-index:60;pointer-events:none}
+#prog{position:absolute;left:0;top:0;height:10px;background:linear-gradient(90deg,#7C3AED,#EC4899);z-index:45}
+</style></head>
+<body><div id="stage">
+  <div class="blob" id="b1" style="width:900px;height:900px;background:#7C3AED;opacity:.5"></div>
+  <div class="blob" id="b2" style="width:800px;height:800px;background:#EC4899;opacity:.3"></div>
+  <div id="grid"></div>
+
+  <!-- hook -->
+  <div id="h1" class="abs title" style="font-size:92px">Биологиядан <span class="grad">ҰБТ</span></div>
+  <div id="h2" class="abs title" style="font-size:124px">тапсырасың<br>ба? 🧬</div>
+  <div id="h3" class="abs title" style="font-size:88px">Соңына дейін көр 👀</div>
+  <div id="h4" class="abs title" style="font-size:84px">Дайындығың <span class="grad">мүлде</span><br><span class="grad">басқаша</span> болады 🚀</div>
+  <div id="p1" class="abs pain"><i>📚</i><b>Кітап оқисың — тестте<br><em>бәрі ұмытылады</em></b></div>
+  <div id="p2" class="abs pain"><i>🎯</i><b>Әлсіз тақырыбыңды<br><em>білмейсің</em></b></div>
+  <div id="p3" class="abs pain"><i>😰</i><b>Қандай сұрақ келерін<br>білмей <em>қобалжисың</em></b></div>
+  <div id="h5" class="abs title" style="font-size:136px">Таныс па? 🤔</div>
+  <img id="lg" class="abs logo" src="../img/brand/logo.png">
+  <div id="h6" class="abs title" style="font-size:180px">BIO<span class="grad">ҰБТ</span></div>
+  <div id="h7" class="abs sub" style="width:960px">Тек биологияға арналған<br><b style="color:#fff">ҰБТ форматындағы</b> дайындық платформасы</div>
+
+  <!-- phone with the live site -->
+  <div id="cap" class="abs cap"><div class="k"><i id="capn"></i><span id="capk"></span></div><h2 id="capt"></h2><p id="caps"></p></div>
+  <div id="ph" class="abs phone"><div class="view"><iframe id="appf" src="about:blank"></iframe><div class="glare" id="glare"></div></div></div>
+
+  <!-- CTA -->
+  <img id="lg2" class="abs logo" src="../img/brand/logo.png">
+  <div id="e1" class="abs title" style="font-size:170px">BIO<span class="grad">ҰБТ</span></div>
+  <div id="e2" class="abs chipz"><span>📚 Тараулық тест</span><span>🎯 ҰБТ сынамасы</span><span>🔁 Қатемен жұмыс</span><span>🖼 Суретпен жұмыс</span><span>🔎 Сұрақ іздеу</span></div>
+  <div id="e3" class="abs cta">Дайындықты бүгін баста!<i id="shine"></i></div>
+  <div id="e4" class="abs sub" style="font-size:36px;font-weight:700;color:#C4B5FD">danameirambekkyzi-oss.github.io/biology</div>
+
+  <div id="cursor"><div id="ring"></div><svg viewBox="0 0 24 24"><path d="M4 2.5l6.5 18 2.4-7.3 7.4-2.6z" fill="#fff" stroke="#1b1530" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+  <div id="subs"><div class="line" id="subl"></div></div>
+  <div id="prog"></div>
+  <div id="flash"></div><div id="fade"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const ss = p => p * p * (3 - 2 * p);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const eo = p => 1 - Math.pow(1 - p, 3);
+const eback = p => { const c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+function put(el, { x = 540, y = 960, s = 1, op = 1, ry = 0, rx = 0, r = 0, blur = 0 }) {
+  el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) perspective(2200px) rotateY(${ry}deg) rotateX(${rx}deg) rotate(${r}deg) scale(${s})`;
+  el.style.opacity = op; el.style.visibility = op <= .001 ? "hidden" : "visible"; el.style.filter = blur > .1 ? `blur(${blur}px)` : "none";
+}
+const pop = (t, a, d = .45) => eback(seg(t, a, a + d));
+const win = (t, a, b, fi = .25, fo = .25) => ss(seg(t, a, a + fi)) * (1 - ss(seg(t, b - fo, b)));
+const shake = (t, a, amp = 14, d = .35) => { const p = seg(t, a, a + d); return p > 0 && p < 1 ? Math.sin(p * 40) * amp * (1 - p) : 0; };
+const DUR = 92.6, VEND = 88.6, PSCALE = .8, PY = 1015;
+const appf = $("appf"); let W = null, D = null, CAPS_SUB = [];
+const q = (sel, text) => { const els = [...D.querySelectorAll(sel)]; return text ? els.find(e => e.textContent.replace(/\s+/g, " ").includes(text)) : els[0]; };
+const navItem = text => q(".sidebar .nav-item", text);
+const allQ = () => [].concat(...(W.TEST_FOLDERS || []).map(f => [].concat(...f.tests.map(t => t.questions))), ...(W.CHAPTER_TESTS || []).map(c => [].concat(...c.tests.map(t => t.questions))));
+function rightOpt() { const e = q(".q-text"); if (!e) return null; const x = allQ().find(z => String(z.q).trim() === e.innerHTML.trim()); return D.querySelector(`.opt[data-i="${x ? x.correct[0] : 0}"]`); }
+function rqAnswer() { const e = q(".rq-q"); if (!e) return ""; const t = e.textContent.trim(); const it = [].concat(...(W.UBT26 || []).map(f => f.items || [])).find(x => (x.kq || x.q).trim() === t); return it && it.k ? it.k[0] : ""; }
+// label task: word button / zone for step n (zone n gets its right word)
+function lbTask() { const img = q(".lb-img"); if (!img) return null; const src = img.getAttribute("src"); return (W.IMAGE_TASKS || []).find(x => x.img[0] === src); }
+const plainT = h => { const d = D.createElement("div"); d.innerHTML = h || ""; return d.textContent.replace(/\s+/g, " ").trim(); };
+function lbWord(n) { const x = lbTask(); if (!x) return null; const want = plainT(x.options[x.zones[n].answer]); return [...D.querySelectorAll(".lb-word")].find(b => b.textContent.trim() === want); }
+const lbZone = n => D.querySelector(`.lb-zone[data-k="${n}"]`);
+const ASK = "Құстардың зәр шығару өнімі";
+const go = h => () => { W.location.hash = h; };
+
+// section captions [t, number, step, title, sub]
+const CAPS = [
+  [19.6, "01", "Бөлім", "Тараулық тесттер", "Ботаника · Зоология · Анатомия · Генетика…"],
+  [26.7, "02", "Бөлім", "2026 жылғы ҰБТ сұрақтары", "Қаңтар · Наурыз · Нағыз ҰБТ — түсіндірмесімен"],
+  [37.9, "03", "Бөлім", "ҰБТ сынамасы", "Бір жауапты · Көп жауапты · Контекст · Сәйкестендіру"],
+  [44.3, "04", "Бөлім", "Нағыз ҰБТ базасы", "ҰБТ сайтындағы тесттер толық талданған"],
+  [48.5, "05", "Бөлім", "Қатемен жұмыс", "Әр қатең сақталады — әлсіз жеріңді жап"],
+  [54.7, "05", "Бөлім", "Қатемен жұмыс", "Дұрыс жауап берсең — тізімнен алынады ✅"],
+  [61.7, "06", "Бөлім", "Суретпен жұмыс", "Сүйек · Құлақ · Көз · Жүрек…"],
+  [73.1, "07", "Бөлім", "Сұрақ іздеу", "Жауабы мен орнын бірден тап"],
+  [77.9, "08", "Бөлім", "Негізгі ақпараттар", "Жатта → өзіңді тексер → дайынсың"]
+];
+// cursor keyframes (t, target, click / ring / act)
+const K = [
+  { t: 19.0, to: () => ({ x: 250, y: 430 }) },
+  { t: 19.4, to: () => q(".burger"), click: true },
+  { t: 19.9, to: () => navItem("Тараулық тест"), click: true },
+  { t: 20.7, to: () => q('a[href="#/app/chapter/botany"]'), ring: true, dx: .3 },
+  { t: 21.2, to: () => q('a[href="#/app/chapter/zoology"]'), ring: true, dx: .3 },
+  { t: 21.7, to: () => q('a[href="#/app/chapter/anatomy"]'), ring: true, dx: .3 },
+  { t: 22.2, to: () => q('a[href="#/app/chapter/genetics"]'), ring: true, dx: .3 },
+  { t: 22.9, to: () => q('a[href="#/app/chapter/cell"]'), ring: true, dx: .3 },
+  { t: 23.8, to: () => q('a[href="#/app/chapter/molecular"]'), ring: true, dx: .3 },
+  { t: 25.0, to: () => q('a[href="#/app/chapter/anatomy"]'), click: true, dx: .3 },
+  { t: 26.0, to: () => q(".ch-tests .test-card") || q(".test-card"), ring: true, dx: .3 },
+  { t: 26.8, to: () => q(".burger"), click: true },
+  { t: 27.3, to: () => navItem("2026 жылғы"), click: true },
+  { t: 28.0, to: () => q('a[href="#/app/ubt26/jan"]'), ring: true, dx: .3 },
+  { t: 28.5, to: () => q(".folder-card", "НАУРЫЗ"), ring: true, dx: .3 },
+  { t: 29.2, to: () => q('a[href="#/app/ubt26/real"]'), ring: true, dx: .3 },
+  { t: 29.9, to: () => q('a[href="#/app/ubt26/jan"]'), click: true, dx: .3 },
+  { t: 31.0, to: () => q(".qa-a"), ring: true, dx: .3 },
+  { t: 35.3, to: () => q("[data-act='u26-start']"), click: true,
+    pre: () => { W.__rnd = W.Math.random; W.Math.random = mk(5); }, post: () => { W.Math.random = W.__rnd; } },
+  { t: 35.9, to: () => q("#rq-inp"), dx: .3 },
+  { t: 37.0, to: () => q("[data-act='rq-check']"), click: true },
+  { t: 37.4, to: () => q(".rq-fb") || q("#rq-inp"), ring: true, dx: .3 },
+  { t: 38.0, to: () => q(".burger"), click: true },
+  { t: 38.5, to: () => navItem("ҰБТ сынамасы"), click: true },
+  { t: 39.2, to: () => q(".chip", "40 минут"), ring: true },
+  { t: 39.9, to: () => q(".folder-card", "Нағыз ҰБТ базасы"), click: true, dx: .4 },
+  { t: 40.8, to: () => q("[data-act='start-test']"), click: true },
+  { t: 41.9, to: () => q(".opt"), ring: true, dx: .3 },
+  { t: 43.0, to: () => q(".opt:nth-child(2)") || q(".opt"), ring: true, dx: .3 },
+  { t: 44.3, to: () => ({ x: 330, y: 300 }), act: go("#/app/mock") },
+  { t: 45.6, to: () => q(".folder-card", "ҰТО"), ring: true, dx: .4 },
+  { t: 46.3, to: () => q(".folder-card", "ҰБТ нұсқалары"), ring: true, dx: .4 },
+  { t: 47.0, to: () => q(".folder-card", "Пробный"), ring: true, dx: .4 },
+  { t: 48.6, to: () => q(".burger"), click: true },
+  { t: 49.1, to: () => navItem("Қатемен жұмыс"), click: true },
+  { t: 50.2, to: () => q(".mk-count") || q(".page-title"), ring: true, dx: .5 },
+  { t: 52.2, to: () => q("[data-act='start-mistakes']"), click: true },
+  { t: 54.0, to: () => q(".q-text"), ring: true, dx: .4 },
+  { t: 55.9, to: () => rightOpt(), click: true, dx: .3 },
+  { t: 56.8, to: () => q("[data-act='check']"), click: true },
+  { t: 57.6, to: () => q(".opt.ok") || q(".opt"), ring: true, dx: .3 },
+  { t: 61.8, to: () => ({ x: 300, y: 300 }), act: go("#/app/images") },
+  { t: 66.1, to: () => q("h2.img-mod", "Анатомия"), ring: true, dx: .3 },
+  { t: 67.5, to: () => q(".img-card", "Қаңқа"), ring: true, dx: .4 },
+  { t: 68.1, to: () => q(".img-card", "Көз"), ring: true, dx: .4 },
+  { t: 68.9, to: () => q("[data-act='start-imgf'][data-id='a-ear']"), click: true },
+  { t: 69.6, to: () => lbWord(0), click: true },
+  { t: 70.0, to: () => lbZone(0), click: true },
+  { t: 70.5, to: () => lbWord(1), click: true },
+  { t: 70.9, to: () => lbZone(1), click: true },
+  { t: 71.4, to: () => lbWord(2), click: true },
+  { t: 71.8, to: () => lbZone(2), click: true },
+  { t: 72.3, to: () => lbWord(3), click: true },
+  { t: 72.7, to: () => lbZone(3), click: true },
+  { t: 73.2, to: () => ({ x: 300, y: 300 }), act: go("#/app/search") },
+  { t: 74.6, to: () => q("#chat-input"), dx: .7 },
+  { t: 76.2, to: () => q(".chat-form button"), click: true },
+  { t: 77.1, to: () => q(".sq-ans") || q(".sq-card"), ring: true, dx: .4 },
+  { t: 78.0, to: () => q(".burger"), click: true },
+  { t: 78.6, to: () => navItem("Негізгі жаттау"), click: true },
+  { t: 80.2, to: () => q(".card", "485"), ring: true, dx: .5 },
+  { t: 83.9, to: () => q('a[href="#/app/plants/plants/learn"]'), click: true },
+  { t: 85.3, to: () => ({ x: 300, y: 300 }), act: go("#/app/plants/plants/quiz") },
+  { t: 86.4, to: () => q(".pq-opt") || q(".opt") || q(".btn"), ring: true, dx: .4 },
+  { t: 88.0, to: () => ({ x: 330, y: 560 }) }
+];
+const TYPES = [{ t0: 36.0, t1: 36.8, sel: "#rq-inp", text: () => rqAnswer() }, { t0: 74.9, t1: 75.9, sel: "#chat-input", text: () => ASK }];
+const mk = seed => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const topOf = (sel, off, text) => () => { const e = q(sel, text); return e ? Math.max(0, e.getBoundingClientRect().top + W.scrollY - off) : 0; };
+const SCROLL = [
+  [19.9, 19.9, 0], [21.8, 22.3, topOf('a[href="#/app/chapter/genetics"]', 200)], [23.2, 23.7, topOf('a[href="#/app/chapter/molecular"]', 200)],
+  [24.4, 24.8, topOf('a[href="#/app/chapter/anatomy"]', 200)], [25.0, 25.0, 0], [25.2, 25.7, topOf(".ch-tests", 90)],
+  [27.3, 27.3, 0], [29.9, 29.9, 0], [30.2, 30.8, topOf(".qa-item", 70)], [31.7, 33.0, topOf(".qa-item:nth-child(4)", 70)], [33.4, 34.6, topOf(".rq-finish", 300)],
+  [35.3, 35.3, 0], [35.4, 35.8, topOf(".rq-quiz", 80)],
+  [38.5, 38.5, 0], [39.9, 39.9, 0], [40.8, 40.8, 0], [41.3, 41.8, topOf(".q-text", 120)],
+  [44.3, 44.3, 0], [44.7, 45.3, topOf(".folder-card", 60, "ҰТО")],
+  [49.1, 49.1, 0], [52.2, 52.2, 0], [55.0, 55.5, topOf(".q-text", 120)],
+  [61.8, 61.8, 0], [63.0, 65.8, topOf("h2.img-mod", 60, "Анатомия")], [66.5, 67.2, topOf(".img-card", 40, "Көз")], [67.6, 68.4, topOf("[data-act='start-imgf'][data-id='a-ear']", 420)],
+  [68.9, 68.9, 0], [69.1, 69.4, topOf(".lb-wrap", 70)],
+  [73.2, 73.2, 0], [73.5, 73.9, topOf(".chat-box", 100)], [76.3, 76.3, topOf(".chat-box", 100)], [76.5, 77.0, topOf(".chat-form", 560)],
+  [78.6, 78.6, 0], [81.3, 82.9, topOf('a[href="#/app/plants/plants/learn"]', 420)], [83.9, 83.9, 0], [84.2, 84.9, 180],
+  [85.3, 85.3, 0], [85.6, 86.1, 120]
+];
+const resolved = {};
+function scrollAt(t) { let y = 0; SCROLL.forEach((s, i) => { if (t < s[0]) return; let v = s[2]; if (typeof v === "function") { if (resolved[i] == null) resolved[i] = v(); v = resolved[i]; } y = s[1] > s[0] ? lerp(y, v, eio(seg(t, s[0], s[1]))) : v; }); return y; }
+let ki = 0, prevPos = null, pressAt = -9;
+function posOf(k) {
+  let v = null; try { v = k.to(); } catch (e) {}
+  if (!v) return prevPos || { x: 200, y: 400 };
+  if (v.getBoundingClientRect) { const r = v.getBoundingClientRect(); return { x: r.left + r.width * (k.dx != null ? k.dx : .5), y: r.top + r.height * .5 }; }
+  return v;
+}
+const FLASHES = [2.4, 4.0, 13.4, 15.1, 18.5, VEND + .05];
+const SWINGS = CAPS.map(c => c[0]).filter((v, i, a) => i === 0 || v !== a[i - 1]);
+
+function renderSubs(t) {
+  const c = CAPS_SUB.find(c => t >= c.s - .02 && t < c.e + .25) || null; const el = $("subl");
+  if (!c || t > VEND + .4) { $("subs").style.opacity = 0; return; }
+  if (el.__c !== c) { el.__c = c; el.innerHTML = c.w.map(w => `<span class="w">${w[0]}</span>`).join(" "); }
+  const ws = el.children; c.w.forEach((w, i) => { const on = t >= w[1] - .03 && t < w[2] + .03; ws[i].className = "w" + (on ? " on" : t >= w[2] ? " past" : "");
+    ws[i].style.transform = on ? `scale(${lerp(1.18, 1.06, eo(seg(t, w[1], w[1] + .18)))}) translateY(-4px)` : "none"; });
+  const a = eback(seg(t, c.s, c.s + .22));
+  $("subs").style.opacity = clamp(seg(t, c.s - .02, c.s + .06)); $("subs").style.transform = `translateY(${1475 - $("subs").offsetHeight / 2}px) scale(${lerp(.85, 1, a)})`;
+}
+
+function step(t) {
+  let acted = false;
+  $("b1").style.transform = `translate(${-200 + Math.sin(t * .3) * 160}px,${150 + Math.cos(t * .25) * 200}px)`;
+  $("b2").style.transform = `translate(${450 + Math.cos(t * .27) * 160}px,${1150 + Math.sin(t * .2) * 200}px)`;
+  $("grid").style.transform = `translateY(${(t * 40) % 90}px)`;
+  $("prog").style.width = (t / DUR * 1080) + "px";
+  // ---------- HOOK 0–18.5 ----------
+  const H = (id, a, b, o) => put($(id), Object.assign({ op: win(t, a, b, .15, .2) }, o));
+  H("h1", 0, 2.45, { y: 640 + shake(t, .9, 10), s: lerp(.6, 1, pop(t, 0)) });
+  H("h2", .9, 2.45, { y: 900 + shake(t, 1.3, 18), s: lerp(2, 1, eo(seg(t, .9, 1.25))) * (1 + Math.max(0, Math.sin((t - 1.3) * 8)) * .025), blur: (1 - seg(t, .9, 1.15)) * 18 });
+  H("h3", 2.4, 4.0, { y: 860, s: lerp(.5, 1, pop(t, 2.4)), r: (1 - pop(t, 2.4)) * -8 });
+  H("h4", 4.0, 7.0, { y: 860, s: lerp(.6, 1, pop(t, 4.0)) * (1 + seg(t, 4.4, 7) * .06) });
+  const pk = 13.4, pOut = ss(seg(t, pk - .1, pk + .3));
+  [["p1", 7.0, 600], ["p2", 9.6, 860], ["p3", 11.3, 1120]].forEach(([id, a, y], i) => {
+    put($(id), { y: y + pOut * 60, x: 540 + (1 - eo(seg(t, a, a + .35))) * (i % 2 ? -1000 : 1000) + shake(t, a + .35, 16, .4), r: (1 - eo(seg(t, a, a + .35))) * (i % 2 ? -8 : 8),
+      op: t >= a && t < pk + .35 ? clamp(seg(t, a, a + .1)) * (1 - pOut) : 0, blur: pOut * 20, s: 1 + Math.max(0, .05 - Math.abs(t - a - .4) * .1) });
+  });
+  H("h5", 13.4, 15.15, { y: 900 + shake(t, 13.5, 14), s: lerp(2.2, 1, eo(seg(t, 13.4, 13.75))), blur: (1 - seg(t, 13.4, 13.65)) * 16 });
+  const lo = ss(seg(t, 18.3, 18.7));
+  put($("lg"), { y: 560 - lo * 200, s: lerp(.2, 1, pop(t, 15.1, .5)) * (1 - lo * .5), r: (1 - pop(t, 15.1, .5)) * -30, op: (t > 15.1 ? 1 : 0) * (1 - lo) });
+  put($("h6"), { y: 830 - lo * 200, s: lerp(.6, 1, pop(t, 15.35)), op: (t > 15.35 ? clamp(seg(t, 15.35, 15.5)) : 0) * (1 - lo), blur: lo * 12 });
+  put($("h7"), { y: 1040 + (1 - eo(seg(t, 16.3, 16.8))) * 40 - lo * 200, op: eo(seg(t, 16.3, 16.8)) * (1 - lo) });
+  // ---------- PHONE 18.5–VEND ----------
+  const pin = ss(seg(t, 18.4, 19.1)), pout = ss(seg(t, VEND - .3, VEND + .3));
+  let ry = (1 - pin) * 50 - pout * 50;
+  SWINGS.forEach(s => { ry += Math.sin(seg(t, s - .3, s + .4) * Math.PI) * 12; });
+  put($("ph"), { y: PY + (1 - pin) * 400, s: PSCALE * lerp(.85, 1, pin) * (1 - pout * .15), op: (t >= 18.4 && t < VEND + .35) ? pin * (1 - pout) : 0, ry });
+  const g = SWINGS.find(s => Math.abs(t - s - .1) < .45);
+  $("glare").style.opacity = g != null ? (1 - Math.abs(t - g - .1) / .45) * .7 : 0;
+  if (g != null) $("glare").style.backgroundPosition = `${lerp(110, -10, seg(t, g - .35, g + .55))}% 0`;
+  let ci = -1; CAPS.forEach((c, i) => { if (t >= c[0]) ci = i; });
+  if (ci >= 0 && t < VEND + .3) {
+    const c = CAPS[ci]; $("capn").textContent = c[1]; $("capk").textContent = c[2]; $("capt").textContent = c[3]; $("caps").textContent = c[4];
+    const nxt = CAPS[ci + 1] ? CAPS[ci + 1][0] : VEND, same = CAPS[ci + 1] && CAPS[ci + 1][1] === c[1], prevSame = ci > 0 && CAPS[ci - 1][1] === c[1];
+    const a = prevSame ? 1 : ss(seg(t, c[0], c[0] + .3));
+    put($("cap"), { y: 235 + (1 - a) * 20, op: a * (same ? 1 : 1 - ss(seg(t, nxt - .2, nxt))) * pin * (1 - pout), s: prevSame ? 1 : lerp(.85, 1, pop(t, c[0], .35)) });
+  } else put($("cap"), { op: 0 });
+  if (D) {
+    if (!D.getElementById("vstyle")) { const st = D.createElement("style"); st.id = "vstyle"; st.textContent = "html{scroll-behavior:auto!important}#toast-root{display:none!important}.resume-bar{display:none!important}"; D.head.appendChild(st); }
+    while (ki < K.length && t >= K[ki].t) {
+      const k = K[ki];
+      if (k.act) { k.act(); acted = true; }
+      prevPos = posOf(k);
+      if (k.click) { let el = null; try { el = k.to(); } catch (e) {} if (el) { if (k.pre) k.pre(); el.click(); if (k.post) k.post(); acted = true; } pressAt = k.t; }
+      ki++;
+    }
+    for (const ty of TYPES) if (t >= ty.t0 && t < ty.t1 + .1) { const inp = D.querySelector(ty.sel); if (inp && !inp.disabled) { const s = ty.text(); inp.value = s.slice(0, Math.round(s.length * seg(t, ty.t0, ty.t1))); inp.dispatchEvent(new W.Event("input", { bubbles: true })); } }
+    if (!acted) W.scrollTo({ top: scrollAt(t), behavior: "instant" });
+    const cur = $("cursor"), ring = $("ring");
+    let pos = prevPos || posOf(K[0]); const nk = K[ki];
+    if (nk && prevPos) { const sm = Math.max(K[ki - 1].t + .12, nk.t - .45); const p = eio(seg(t, sm, nk.t - .03)); const np = posOf(nk); pos = { x: lerp(prevPos.x, np.x, p), y: lerp(prevPos.y, np.y, p) }; }
+    const r = appf.getBoundingClientRect(), kk = r.width / 390;
+    pos = { x: clamp(pos.x, 12, 370), y: clamp(pos.y, 70, 640) };
+    cur.style.transform = `translate(${r.left + pos.x * kk}px,${r.top + pos.y * kk}px)`;
+    cur.style.opacity = (t >= 19.0 && t < VEND - .3) ? ss(seg(t, 19.0, 19.2)) * (1 - ss(seg(t, VEND - .6, VEND - .3))) : 0;
+    const last = K[ki - 1], pd = t - pressAt; let rs = 1, rop = 0;
+    if (pd >= -.22 && pd < .42) { rop = pd < 0 ? seg(pd, -.22, -.05) : 1 - seg(pd, .1, .42); rs = pd < 0 ? 1 : lerp(.8, 1.25, eo(seg(pd, 0, .38))); }
+    if (last && last.ring && nk) { const h = t - last.t; const o = ss(seg(h, 0, .2)) * (1 - ss(seg(t, nk.t - .5, nk.t - .35))); if (o > rop) { rop = o; rs = 1 + Math.sin(h * 6) * .05; } }
+    if (nk && nk.ring) { const o = ss(seg(t, nk.t - .18, nk.t)); if (o > rop) { rop = o; rs = 1; } }
+    ring.style.opacity = rop; ring.style.transform = `scale(${rs})`;
+    for (const a of D.getAnimations()) { if (a.__t0 == null) a.__t0 = t; a.pause(); a.currentTime = Math.max(0, (t - a.__t0) * 1000); }
+  }
+  // ---------- CTA VEND–DUR ----------
+  const ce = t >= VEND, c1 = ss(seg(t, VEND, VEND + .6));
+  put($("lg2"), { y: 420, s: lerp(.2, 1, pop(t, VEND + .1, .5)), op: ce ? clamp(seg(t, VEND + .1, VEND + .3)) : 0, r: (1 - pop(t, VEND + .1, .5)) * -25 });
+  put($("e1"), { y: 690, s: lerp(.6, 1, pop(t, VEND + .3)), op: ce ? clamp(seg(t, VEND + .3, VEND + .5)) : 0 });
+  put($("e2"), { y: 930 + (1 - eo(seg(t, VEND + .6, VEND + 1.1))) * 40, op: eo(seg(t, VEND + .6, VEND + 1.1)) });
+  put($("e3"), { y: 1250, s: lerp(.6, 1, pop(t, VEND + 1.1)) * (1 + (t > VEND + 1.8 ? Math.max(0, Math.sin((t - VEND - 1.8) * 5)) * .03 : 0)), op: ce ? clamp(seg(t, VEND + 1.1, VEND + 1.3)) : 0 });
+  $("shine").style.left = lerp(-200, 1100, seg(t, VEND + 1.6, VEND + 2.3)) + "px";
+  put($("e4"), { y: 1400, op: eo(seg(t, VEND + 1.5, VEND + 2.0)) });
+  renderSubs(t);
+  $("flash").style.opacity = Math.max(0, ...FLASHES.map(f => (1 - Math.abs(t - f) / .15) * .75));
+  $("fade").style.opacity = ss(seg(t, DUR - .6, DUR));
+  return acted;
+}
+window.step = step; window.DUR = DUR;
+window.ready = fetch("tiktok_caps.json").then(r => r.json()).then(c => { CAPS_SUB = c; }).then(() => new Promise(res => {
+  appf.addEventListener("load", () => { W = appf.contentWindow; D = appf.contentDocument; setTimeout(() => Promise.all([document.fonts.ready, D.fonts.ready]).then(res), 1500); }, { once: true });
+  appf.src = "http://localhost:8765/#/app/dashboard";
+}));
+</script></body></html>

@@ -49,3 +49,9 @@ python3 vo45.py 3                                   # vo_3.wav (спикер н�
 python3 music_walk45.py                             # music_walk45.wav
 PAGE=walk45.html DUR=45 node walk_render.js video walk45_noaudio.mp4 30
 ```
+
+## BioUBT_TikTok_90s.mp4 (92.6 s, автордың дауысымен)
+Автордың WhatsApp дауыс жазбасынан (177 с) жинақталған TikTok видеосы: артық/қайталанатын тұстар кесілді, ұзын үзілістер қысқартылды, дауыс 1.3× тездетілді, шу азайтылды. Сайттың нақты нұсқасы (claude/clever-pasteur-jvnobc) телефон ішінде кадрма-кадр жазылды, астында сөзбе-сөз субтитр.
+- `tiktok_asr.py` — Whisper (turbo, sherpa-onnx моделі) арқылы мәтінге айналдыру; `tiktok_voice.py` — кесу + үзілістерді қысқарту; `tiktok_cues.py` — түзетілген субтитр мәтіні мен уақыттары (`tiktok_caps.json`, `BioUBT_tiktok_subtitr.srt`)
+- `tiktok.html` + `tk_render.js` — көрініс (`PAGE=tiktok.html DUR=92.6 MISTAKES_CH=24 node tk_render.js video out.mp4 30`, репо түбірінен http.server 8765)
+- `music_tiktok.py` — фон музыкасы (синтез)
