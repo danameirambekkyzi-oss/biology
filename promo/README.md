@@ -55,3 +55,7 @@ PAGE=walk45.html DUR=45 node walk_render.js video walk45_noaudio.mp4 30
 - `tiktok_asr.py` — Whisper (turbo, sherpa-onnx моделі) арқылы мәтінге айналдыру; `tiktok_voice.py` — кесу + үзілістерді қысқарту; `tiktok_cues.py` — түзетілген субтитр мәтіні мен уақыттары (`tiktok_caps.json`, `BioUBT_tiktok_subtitr.srt`)
 - `tiktok.html` + `tk_render.js` — көрініс (`PAGE=tiktok.html DUR=92.6 MISTAKES_CH=24 node tk_render.js video out.mp4 30`, репо түбірінен http.server 8765)
 - `music_tiktok.py` — фон музыкасы (синтез)
+
+## BioUBT_Qantar_UBT_TikTok.mp4 (25.5 s)
+Автордың телефонмен түсірген жазбасы (ноутбукта «2026 жылғы Қаңтар ҰБТ» беті, дыбыссыз): vidstab арқылы тұрақтандырылды, 1.25× тездетілді, жарығы/контрасы түзелді. Үстіне «Қаңтар ҰБТ-да не келді?» кіріспесі, жазулар және CTA қосылды.
+- `qantar_tiktok.html` + `qantar_render.js` (кадрлар `fx/f_%04d.jpg` ретінде, http.server 8766), `music_qantar.py` — фон музыкасы
