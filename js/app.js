@@ -381,7 +381,7 @@
 
   /* ---- Жабық тесттер: файл шифрланған (openssl aes-256-cbc -pbkdf2 -iter 200000 -md sha256, ішінде gzip JSON).
      Оқушыларға көрінбейді; мұғалім аккаунты тарау бетінде құпия сөзді енгізіп ашады (браузерде ғана, сессия бойы). ---- */
-  const SECRET_TESTS = [];  // жабық тесттер (мұғалім құпия сөзбен ашады) — қазір жоқ
+  const SECRET_TESTS = [{ id: "gen-8", module: "genetics", file: "tools/secret/genetics-problems.enc", title: "Генетика есептер" }];  // жабық тесттер (мұғалім құпия сөзбен ашады)
   const SECRET_KEY = "bioubt_secret_pass", secretOpen = {};
   let secretTried = false;
   async function secretDecrypt(file, pass) {
@@ -2529,7 +2529,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612172002")
+    import("./cloud.js?v=202612172004")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
