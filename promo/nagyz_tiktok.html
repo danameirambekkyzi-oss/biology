@@ -1,0 +1,128 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/font.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#120B2E;font-family:"Montserrat",sans-serif}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#120B2E}
+.abs{position:absolute;left:0;top:0;will-change:transform,opacity,filter}
+#bg{position:absolute;left:50%;top:50%;width:3420px;height:1924px;margin:-962px 0 0 -1710px;object-fit:cover;filter:blur(38px) brightness(.45) saturate(1.3)}
+#tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,17,70,.85) 0%,rgba(19,12,48,.35) 45%,rgba(14,8,36,.9) 100%)}
+.blob{position:absolute;left:0;top:0;border-radius:50%;filter:blur(140px);mix-blend-mode:screen}
+.panel{width:1080px;height:1920px;overflow:hidden;background:#000}
+.panel img{position:absolute;left:50%;top:50%;width:100%;transform-origin:50% 50%}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,11,46,.95) 0%,rgba(18,11,46,.75) 18%,rgba(18,11,46,.2) 30%,rgba(0,0,0,0) 40%,rgba(0,0,0,0) 62%,rgba(18,11,46,.55) 78%,rgba(18,11,46,.85) 100%)}
+.panel .sweep{position:absolute;top:-10%;bottom:-10%;width:220px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg)}
+.title{font-weight:900;color:#fff;text-align:center;white-space:nowrap;letter-spacing:-1.5px;line-height:1.02;text-shadow:0 10px 40px rgba(0,0,0,.5)}
+.grad{background:linear-gradient(100deg,#C4B5FD,#F472B6 55%,#FBCFE8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gold{background:linear-gradient(100deg,#FDE047,#FB923C);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{display:inline-flex;align-items:center;gap:14px;font:800 36px Montserrat;color:#fff;padding:12px 30px;border-radius:40px;background:linear-gradient(135deg,#7C3AED,#EC4899);box-shadow:0 12px 40px rgba(236,72,153,.45);white-space:nowrap}
+.cap{white-space:nowrap;font:900 54px Montserrat;color:#fff;padding:22px 40px;border-radius:34px;background:rgba(12,6,30,.78);border:2px solid rgba(196,181,253,.35);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.cap em{font-style:normal;color:#FDE047}
+.cta{font-size:54px;font-weight:800;color:#fff;padding:34px 64px;border-radius:64px;background:linear-gradient(135deg,#EC4899,#F472B6);box-shadow:0 18px 50px rgba(236,72,153,.5);white-space:nowrap;overflow:hidden}
+.cta i{position:absolute;top:-20px;bottom:-20px;width:120px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-20deg)}
+.logo{width:220px;height:220px;border-radius:56px;background:#fff;padding:18px;object-fit:contain;box-shadow:0 30px 80px rgba(124,58,237,.55)}
+.sub{font-weight:700;color:#E9D5FF;font-size:44px;text-align:center;line-height:1.25}
+.stat{width:300px;height:220px;border-radius:36px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.stat b{font-size:92px;font-weight:900;color:#fff;line-height:1;letter-spacing:-2px}
+.stat span{font-size:28px;font-weight:700;color:#E9D5FF;margin-top:8px;text-align:center}
+#hp,#ht,.cap{z-index:5}
+#fg{filter:brightness(.9) contrast(1.06)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:55}
+#fade{position:absolute;inset:0;background:#000;opacity:0;z-index:60}
+#prog{position:absolute;left:0;top:0;height:10px;background:linear-gradient(90deg,#7C3AED,#EC4899);z-index:45}
+.spark{position:absolute;left:0;top:0;font-size:56px}
+</style></head>
+<body><div id="stage">
+  <img id="bg" src="fx/f_0001.jpg">
+  <div id="tint"></div>
+  <div class="blob" id="b1" style="width:800px;height:800px;background:#7C3AED;opacity:.35"></div>
+  <div class="blob" id="b2" style="width:700px;height:700px;background:#EC4899;opacity:.25"></div>
+  <div id="sparks"></div>
+  <!-- hook -->
+  <div id="k1" class="abs title" style="font-size:96px">2026 жылғы</div>
+  <div id="k2" class="abs title gold" style="font-size:150px;letter-spacing:-5px">НАҒЫЗ ҰБТ</div>
+  <div id="k3" class="abs title" style="font-size:100px"><span class="grad">базасы дайын!</span></div>
+  <div id="k4" class="abs title" style="font-size:150px">🔥</div>
+  <!-- header -->
+  <div id="hp" class="abs pill">📌 2026 · Нағыз ҰБТ базасы</div>
+  <div id="ht" class="abs title" style="font-size:76px"><span class="gold">25</span> нұсқа · <span class="gold">900+</span><br>нағыз ҰБТ тесті</div>
+  <div id="pn" class="abs panel" style="z-index:1"><img id="fg" src="fx/f_0001.jpg"><i class="sweep" id="sw"></i><div class="shade"></div></div>
+  <div id="c1" class="abs cap"><em>25</em> нұсқа — нағыз ҰБТ форматы 📋</div>
+  <div id="c2" class="abs cap"><em>900+</em> тест — бәрі бір жерде 🔥</div>
+  <div id="c3" class="abs cap">Тест-1 … <em>Тест-25</em> 🎯</div>
+  <div id="c4" class="abs cap"><em>Суретті</em> сұрақтар да бар 🖼</div>
+  <div id="c5" class="abs cap">Уақытпен — <em>нағыз ҰБТ</em> сияқты ⏱</div>
+  <!-- CTA -->
+  <img id="lg" class="abs logo" src="logo.png">
+  <div id="e1" class="abs title" style="font-size:170px">BIO<span class="grad">ҰБТ</span></div>
+  <div id="e2" class="abs sub">2026 Нағыз ҰБТ тесттер жинағын<br><b style="color:#fff;font-size:64px">BioҰБТ сайтынан ал!</b></div>
+  <div id="s1" class="abs stat"><b>25</b><span>нұсқа</span></div>
+  <div id="s2" class="abs stat"><b>900+</b><span>нағыз тест</span></div>
+  <div id="s3" class="abs stat"><b>⏱</b><span>уақытпен</span></div>
+  <div id="e3" class="abs cta">Қазір бастаймын! 🔥<i id="shine"></i></div>
+  <div id="e4" class="abs sub" style="font-size:36px;color:#C4B5FD">danameirambekkyzi-oss.github.io/biology</div>
+  <div id="prog"></div><div id="flash"></div><div id="fade"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const ss = p => p * p * (3 - 2 * p);
+const eo = p => 1 - Math.pow(1 - p, 3);
+const eback = p => { const c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const pop = (t, a, d = .45) => eback(seg(t, a, a + d));
+const win = (t, a, b, fi = .2, fo = .25) => ss(seg(t, a, a + fi)) * (1 - ss(seg(t, b - fo, b)));
+const shake = (t, a, amp = 14, d = .35) => { const p = seg(t, a, a + d); return p > 0 && p < 1 ? Math.sin(p * 40) * amp * (1 - p) : 0; };
+function put(el, { x = 540, y = 960, s = 1, op = 1, ry = 0, rx = 0, r = 0, blur = 0 }) {
+  el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) perspective(2200px) rotateY(${ry}deg) rotateX(${rx}deg) rotate(${r}deg) scale(${s})`;
+  el.style.opacity = op; el.style.visibility = op <= .001 ? "hidden" : "visible"; el.style.filter = blur > .1 ? `blur(${blur}px)` : "none";
+}
+const NF = 679, FPS = 30, FEND = NF / FPS, DUR = FEND + 4.2, PIN = 2.15;
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const SP = Array.from({ length: 16 }, () => ({ x: rnd() * 1080, v: 60 + rnd() * 80, ph: rnd() * 10, s: .5 + rnd() * .7, e: ["✨", "📚", "🧬", "💜", "⭐"][Math.floor(rnd() * 5)] }));
+$("sparks").style.zIndex=4;$("sparks").style.position='absolute';$("sparks").innerHTML = SP.map(h => `<span class="spark">${h.e}</span>`).join(""); const spEls = [...$("sparks").children];
+const CAPS = [["c1", 2.5, 6.2], ["c2", 6.2, 10.4], ["c3", 10.4, 14.6], ["c4", 14.6, 18.6], ["c5", 18.6, FEND]];
+const FLASH = [.05, 1.0, PIN, ...CAPS.map(c => c[1]).slice(1), FEND];
+async function step(t) {
+  const fi = Math.min(NF, Math.max(1, Math.floor(t * FPS) + 1)), src = `fx/f_${String(fi).padStart(4, "0")}.jpg`;
+  if ($("fg").getAttribute("src") !== src) { $("fg").src = src; $("bg").src = src; await Promise.all([$("fg").decode(), $("bg").decode()]).catch(() => {}); }
+  $("b1").style.transform = `translate(${-200 + Math.sin(t * .4) * 160}px,${100 + Math.cos(t * .3) * 160}px)`;
+  $("b2").style.transform = `translate(${480 + Math.cos(t * .35) * 160}px,${1250 + Math.sin(t * .25) * 160}px)`;
+  $("prog").style.width = (t / DUR * 1080) + "px";
+  spEls.forEach((el, i) => { const h = SP[i], y = 2000 - ((t * h.v + h.ph * 200) % 2200); el.style.transform = `translate(${h.x + Math.sin(t + h.ph) * 30}px,${y}px) scale(${h.s})`; el.style.opacity = t > PIN && t < FEND ? .3 : 0; });
+  // hook: footage full-bleed behind big type
+  const ho = 1 - ss(seg(t, PIN - .2, PIN + .1));
+  put($("k1"), { y: 560, s: lerp(.5, 1, pop(t, .05)), op: clamp(seg(t, .05, .2)) * ho });
+  put($("k2"), { y: 760 + shake(t, .45, 16), s: lerp(2.4, 1, eo(seg(t, .3, .6))) * (1 + Math.max(0, Math.sin((t - .6) * 9)) * .03), op: clamp(seg(t, .3, .45)) * ho, blur: (1 - seg(t, .3, .55)) * 20 });
+  put($("k3"), { y: 960, s: lerp(.5, 1, pop(t, 1.0)), op: clamp(seg(t, 1.0, 1.15)) * ho, r: (1 - pop(t, 1.0)) * -6 });
+  put($("k4"), { y: 1200, s: lerp(.2, 1, pop(t, 1.35, .5)), r: (1 - pop(t, 1.35, .5)) * 30, op: clamp(seg(t, 1.35, 1.5)) * ho });
+  $("bg").style.filter = `blur(${lerp(6, 38, ss(seg(t, PIN - .3, PIN + .2)))}px) brightness(${lerp(.6, .45, ss(seg(t, PIN - .3, PIN + .2)))}) saturate(1.3)`;
+  // panel with footage
+  const pin = ss(seg(t, PIN, PIN + .6)), pout = ss(seg(t, FEND - .35, FEND + .05));
+  put($("pn"), { y: 960, s: lerp(1.25, 1, eo(pin)) * (1 - pout * .1), op: t >= PIN - .05 && t < FEND + .1 ? clamp(pin * 2) * (1 - pout) : 0, blur: (1 - pin) * 10 + pout * 14 });
+  const z = 1.06 + .05 * Math.sin(t * .3) + .03 * Math.max(0, 1 - Math.abs(t - 16.6) / .6);
+  $("fg").style.transform = `translate(-50%,-50%) scale(${z})`;
+  $("sw").style.left = lerp(-300, 1200, seg(t, PIN + .4, PIN + 1.1)) + "px";
+  const hv = win(t, PIN + .1, FEND + .05, .35, .35);
+  put($("hp"), { y: 170, s: lerp(.6, 1, pop(t, PIN + .1)), op: hv });
+  put($("ht"), { y: 320 + (1 - eo(seg(t, PIN + .25, PIN + .65))) * 30, op: hv * eo(seg(t, PIN + .25, PIN + .65)) });
+  CAPS.forEach(([id, a, b], i) => put($(id), { y: 1560 + shake(t, a + .3, 8), x: 540 + (1 - eo(seg(t, a, a + .35))) * (i % 2 ? -900 : 900), r: (1 - eo(seg(t, a, a + .35))) * (i % 2 ? -5 : 5),
+    s: 1 + Math.max(0, .05 - Math.abs(t - a - .4) * .1), op: t >= a && t < b ? clamp(seg(t, a, a + .1)) * (1 - ss(seg(t, b - .15, b))) : 0 }));
+  // CTA
+  const ce = t >= FEND;
+  put($("lg"), { y: 330, s: lerp(.2, 1, pop(t, FEND + .05, .5)), op: ce ? clamp(seg(t, FEND + .05, FEND + .25)) : 0, r: (1 - pop(t, FEND + .05, .5)) * -25 });
+  put($("e1"), { y: 590, s: lerp(.6, 1, pop(t, FEND + .25)), op: ce ? clamp(seg(t, FEND + .25, FEND + .4)) : 0 });
+  put($("e2"), { y: 800 + (1 - eo(seg(t, FEND + .5, FEND + .9))) * 40, op: eo(seg(t, FEND + .5, FEND + .9)) });
+  [["s1", 200], ["s2", 540], ["s3", 880]].forEach(([id, x], i) => { const a = FEND + .9 + i * .15; put($(id), { x, y: 1080, s: lerp(.4, 1, pop(t, a, .45)), op: ce ? clamp(seg(t, a, a + .12)) : 0 }); });
+  put($("e3"), { y: 1350, s: lerp(.6, 1, pop(t, FEND + 1.5)) * (1 + (t > FEND + 2.1 ? Math.max(0, Math.sin((t - FEND - 2.1) * 5)) * .03 : 0)), op: ce ? clamp(seg(t, FEND + 1.5, FEND + 1.7)) : 0 });
+  $("shine").style.left = lerp(-200, 1100, seg(t, FEND + 2.0, FEND + 2.7)) + "px";
+  put($("e4"), { y: 1500, op: eo(seg(t, FEND + 1.9, FEND + 2.4)) });
+  $("flash").style.opacity = Math.max(0, ...FLASH.map(f => (1 - Math.abs(t - f) / .14) * .7));
+  $("fade").style.opacity = ss(seg(t, DUR - .5, DUR));
+  return false;
+}
+window.step = step; window.DUR = DUR;
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]);
+</script></body></html>

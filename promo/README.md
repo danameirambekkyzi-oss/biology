@@ -59,3 +59,8 @@ PAGE=walk45.html DUR=45 node walk_render.js video walk45_noaudio.mp4 30
 ## BioUBT_Qantar_UBT_TikTok.mp4 (25.5 s)
 Автордың телефонмен түсірген жазбасы (ноутбукта «2026 жылғы Қаңтар ҰБТ» беті, дыбыссыз): vidstab арқылы тұрақтандырылды, 1.25× тездетілді, жарығы/контрасы түзелді. Үстіне «Қаңтар ҰБТ-да не келді?» кіріспесі, жазулар және CTA қосылды.
 - `qantar_tiktok.html` + `qantar_render.js` (кадрлар `fx/f_%04d.jpg` ретінде, http.server 8766), `music_qantar.py` — фон музыкасы
+
+## BioUBT_Nagyz_UBT_TikTok.mp4 (26.8 s, 9:16)
+«2026 жылғы Нағыз ҰБТ базасы» — 25 нұсқа, 900+ тест (сайттағы nagyz.js: 25 тест, 904 сұрақ).
+IMG_6505 экран жазбасы тұрақтандырылып, 1.35× жылдамдатылған. Композиция: `nagyz_tiktok.html`,
+рендер: `nagyz_render.js` (localhost:8767), музыка: `music_nagyz.py`.
