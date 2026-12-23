@@ -33,7 +33,7 @@ for i, t in enumerate(ns['QA'], 1):
 folders = [
     {'id': 'jan', 'title': 'ҚАҢТАР ҰБТ-2026', 'items': items},
     {'id': 'mar', 'title': 'НАУРЫЗ ҰБТ-2026', 'items': []},
-    {'id': 'real', 'title': 'НАҒЫЗ ҰБТ-2026', 'items': [], 'src': 'REAL_UBT'},  # мұғалім: «ҰБТ-да жиі кездесетін сұрақтар тізімі» (js/realubt.js) осында да шықсын
+    {'id': 'real', 'title': 'НАҒЫЗ ҰБТ-2026', 'items': [], 'src': ['REAL_UBT', 'UBT26_REAL'], 'per': 50},  # мұғалім: realubt.js (1–271) + 272-ден бастап ubt26real.js (build_real.py); 50-ден бөлінеді
 ]
 with open(os.path.join(repo, 'js/ubt26.js'), 'w', encoding='utf-8') as f:
     f.write('/* 2026 жылғы ҚАҢТАР, НАУРЫЗ, НАҒЫЗ ҰБТ-да келген сұрақтар: q — сұрақ, a — жауап (әр жол — жеке тармақ), img — сурет. Жасаған: tools/ubt26/build.py */\n')

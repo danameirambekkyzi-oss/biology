@@ -1172,8 +1172,9 @@
   }
 
   /* ---- 2026 жылғы ҚАҢТАР, НАУРЫЗ, НАҒЫЗ ҰБТ-да келген сұрақтар (js/ubt26.js): папкалар → сұрақ-жауап ---- */
-  const U26 = (window.UBT26 || []).map(x => x.src ? Object.assign({}, x, { items: window[x.src] || [] }) : x), U26_PER = 20;  // src — басқа бөлімнің сұрақтары (REAL_UBT)
-  const u26Paid = (u, part) => part > 1 && !hasPremium(u);  // мұғалім: әр папканың алғашқы 20 сұрағы тегін, қалғаны премиум
+  const U26 = (window.UBT26 || []).map(x => x.src ? Object.assign({}, x, { items: [].concat(x.src).flatMap(s => window[s] || []) }) : x);  // src — басқа бөлімдердің сұрақтары (REAL_UBT + UBT26_REAL)
+  const u26Per = f => (f && f.per) || 20;  // папка бөлігінің көлемі (НАҒЫЗ — 50, мұғалім сұрады)
+  const u26Paid = (u, part) => part > 1 && !hasPremium(u);  // мұғалім: әр папканың алғашқы бөлігі тегін, қалғаны премиум
   function pageUbt26(u, arg) {
     const title = `<h1 class="page-title">2026 жылғы – Қаңтар, Наурыз, Нағыз ҰБТ-да келген сұрақтар тізімі</h1>`;
     const [fid, part] = String(arg || "").split("-"), f = U26.find(x => x.id === fid);
@@ -1181,9 +1182,9 @@
       <div class="grid g-3">${U26.map(x => `
         <a class="card folder-card" ${x.items.length ? `href="#/app/ubt26/${x.id}"` : ""}>
           <span class="fc-ico">${ic(x.items.length ? "book" : "clock", 26)}</span>
-          <div><h3 style="margin:0 0 4px">${esc(x.title)}</h3><small class="muted">${x.items.length ? `${x.items.length} сұрақ-жауап${hasPremium(u) ? "" : ` · алғашқы ${U26_PER} сұрақ тегін`}` : "Жақында қосылады"}</small></div>
+          <div><h3 style="margin:0 0 4px">${esc(x.title)}</h3><small class="muted">${x.items.length ? `${x.items.length} сұрақ-жауап${hasPremium(u) ? "" : ` · алғашқы ${u26Per(x)} сұрақ тегін`}` : "Жақында қосылады"}</small></div>
         </a>`).join("")}</div>`;
-    const parts = Math.ceil(f.items.length / U26_PER), k = Math.min(parts, Math.max(1, +part || 1));
+    const U26_PER = u26Per(f), parts = Math.ceil(f.items.length / U26_PER), k = Math.min(parts, Math.max(1, +part || 1));
     const chips = parts > 1 ? `<div class="chips rq-days u26-parts">${Array.from({ length: parts }, (_, j) => j + 1).map(j =>
       `<a class="chip ${u26Paid(u, j) ? "rq-paid" : ""} ${j === k ? "active" : ""}" href="#/app/ubt26/${f.id}-${j}">${u26Paid(u, j) ? ic("star", 14) + " " : ""}${(j - 1) * U26_PER + 1}–${Math.min(j * U26_PER, f.items.length)}</a>`).join("")}</div>` : "";
     const list = f.items.slice((k - 1) * U26_PER, k * U26_PER);
@@ -2402,7 +2403,7 @@
     "pq-restart": () => { buildPlantQuiz(state.pq && state.pq.file); render(); },
     "rq-start": el => { rqStart(+el.dataset.d); go("#/app/real/" + el.dataset.d); window.scrollTo(0, 0); },
     "rq-fix": () => { const R = state.rq; if (!R) return; state.rq = Object.assign({}, R, { qs: R.qs.filter((_, j) => !R.ok[j]), i: 0, ans: [], ok: [], checked: false, fix: true }); render(); window.scrollTo(0, 0); },
-    "u26-start": el => { const [fid, k] = el.dataset.d.split("-"), f = U26.find(x => x.id === fid); if (!f) return;
+    "u26-start": el => { const [fid, k] = el.dataset.d.split("-"), f = U26.find(x => x.id === fid); if (!f) return; const U26_PER = u26Per(f);
       const qs = shuffle(f.items.slice((k - 1) * U26_PER, k * U26_PER).filter(x => x.k)).slice(0, RQ_QUIZ);
       state.rq = { day: el.dataset.d, u26: true, label: `${f.title} · ${(k - 1) * U26_PER + 1}–${Math.min(k * U26_PER, f.items.length)} тесті`, qs, i: 0, ans: [], ok: [], checked: false, fix: false };
       go("#/app/ubt26/" + el.dataset.d); window.scrollTo(0, 0); },
@@ -2529,7 +2530,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612180331")
+    import("./cloud.js?v=202612231833")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;

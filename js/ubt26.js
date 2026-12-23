@@ -3677,6 +3677,10 @@ window.UBT26 = [
 "id": "real",
 "title": "НАҒЫЗ ҰБТ-2026",
 "items": [],
-"src": "REAL_UBT"
+"src": [
+"REAL_UBT",
+"UBT26_REAL"
+],
+"per": 50
 }
 ];
