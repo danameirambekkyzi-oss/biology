@@ -1,7 +1,7 @@
 import json,sys,html,os,collections
 H=os.path.dirname(os.path.abspath(__file__)); V=os.environ.get('VAR','v4')  # VAR=v5 python3 build.py
 sys.path.insert(0,H+'/'+V); from sel import *
-S='/tmp/claude-0/s/306515449840/scratchpad'; R='/home/user/biology'; I='/tmp/claude-0/-home-user-biology/b4f3f835-7d8f-5336-b763-319642afbdb2/images'
+S=os.environ.get('SCR','/tmp/claude-0/s/306515449840/scratchpad'); R='/home/user/biology'; I=os.environ.get('TPL','/tmp/claude-0/-home-user-biology/b4f3f835-7d8f-5336-b763-319642afbdb2/images')
 T=json.load(open(S+'/nall.json')); Q={q['id']:q for t in T for q in t['questions']}
 REG=json.load(open(H+'/used.json'))['used']; U=[i for k,v in REG.items() if k!=V for i in v]
 ids=[i for i,_ in SINGLE+MULTI+MATCH]; assert len(set(ids))==len(ids), ids; NS,NM,NX=len(SINGLE),len(MULTI),len(MATCH); NT=NS+NM+NX
@@ -37,7 +37,11 @@ for n,(i,tp) in enumerate(MULTI,1):
 sec(f'3-БӨЛІМ · {NX} СҰРАҚ','Сәйкестендіру','Әр элементке бір жауап таңда')
 for n,(i,tp) in enumerate(MATCH,1):
     q=Q[i]; key[('3',n)]='; '.join(f'{k+1}–{L[it["answer"]]}' for k,it in enumerate(q['items']))
-    left=''.join(f'<div class="it"><b>{k+1})</b><span>{e(cap(it["text"]))}</span></div>' for k,it in enumerate(q['items']))
+    ims=q.get('img') or []; ims=ims if isinstance(ims,list) else [ims]
+    def lt(k,it):  # «N-сурет» элементтерінде суретті өзін көрсет
+        if len(ims)==len(q['items']) and it['text'].endswith('сурет'): return f'<div class="it pi"><b>{k+1})</b><img src="file://{R}/{ims[k]}"></div>'
+        return f'<div class="it"><b>{k+1})</b><span>{e(cap(it["text"]))}</span></div>'
+    left=''.join(lt(k,it) for k,it in enumerate(q['items']))
     t={'nagyz-16-q21':'Үдерістерді жүретін орнымен сәйкестендіріңіз','nagyz-17-q21':'Тыныс алу кезеңдерін жүретін орнымен және АТФ мөлшерімен сәйкестендіріңіз'}.get(i,q['q'])
     pages.append(f'<section class="bg">{head("Сәйкестендіру",tp,n,NX)}<h2>{e(cap(t))}</h2><div class="match"><div class="lft">{left}</div><div class="col one">{opts(q,"")}</div></div></section>')
 if os.environ.get('ANS'):

@@ -32,3 +32,5 @@ h2{position:absolute;top:192px;left:58px;right:58px;font-size:30px;font-weight:7
 .k{background:#f2f6ee;border:1.5px solid #d3e6c6;border-radius:14px;height:92px;display:flex;align-items:center;gap:16px;padding:0 20px}
 .k i{font-style:normal;background:#1f2a44;color:#fff;font-weight:700;font-size:20px;width:46px;height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
 .k b{color:#4c9c36;font-size:26px;font-weight:700;letter-spacing:.5px}
+.it.pi{background:#fff;border:1.5px solid #1f2a44;color:#1f2a44;min-height:0;padding:10px 22px}
+.it.pi img{height:200px;width:auto;border-radius:6px}
