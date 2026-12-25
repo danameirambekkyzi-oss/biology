@@ -1164,7 +1164,7 @@
     return head + `<div class="row-between rq-top"><h2 style="margin:0">${day}-күн · ${list.length} сұрақ</h2>${r ? `<span class="tag">Соңғы нәтиже: ${r.s}/${r.n}</span>` : ""}</div>
       <div class="grid g-2">${list.map(x => `
         <div class="card qa-item"><div class="q-meta"><span class="tag">${x.n}</span></div>
-          <p class="qa-q">${esc(x.q)}</p><div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>
+          <p class="qa-q">${esc(x.q)}</p>${x.a ? `<div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>` : ""}
           ${(x.img || []).map(s => `<img class="rq-img" src="${s}" alt="" loading="lazy">`).join("")}</div>`).join("")}
       </div>
       <div class="card rq-finish"><div><h3 style="margin:0 0 4px">Жаттап болдың ба?</h3><p class="muted" style="margin:0">Батырманы бас — осы күннің сұрақтарынан ${Math.min(RQ_QUIZ, list.filter(x => x.k).length)} сұрақ беріледі. Жауабын өзің жазасың.</p></div>
@@ -1199,7 +1199,7 @@
     return title + sub + (r ? `<div class="rq-top"><span class="tag">Соңғы нәтиже: ${r.s}/${r.n}</span></div>` : "") + `
       <div class="grid g-2">${list.map((x, j) => `
         <div class="card qa-item"><div class="q-meta"><span class="tag">${(k - 1) * U26_PER + j + 1}</span></div>
-          <p class="qa-q">${esc(x.q)}</p><div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>
+          <p class="qa-q">${esc(x.q)}</p>${x.a ? `<div class="qa-a"><b>Жауабы:</b> ${rqAnswerHtml(x.a)}</div>` : ""}
           ${(x.img || []).map(s => `<img class="rq-img" src="${s}" alt="" loading="lazy">`).join("")}</div>`).join("")}
       </div>${nq ? `<div class="card rq-finish"><div><h3 style="margin:0 0 4px">Жаттап болдың ба?</h3><p class="muted" style="margin:0">Батырманы бас — осы ${list.length} сұрақтан ${nq} сұрақ беріледі. Жауабын өзің жазасың.</p></div>
         <button class="btn btn-cta btn-lg" data-act="u26-start" data-d="${key}">${ic("check", 18)} Жаттап аяқтадым</button></div>` : ""}
@@ -2530,7 +2530,7 @@
   if (!CLOUD) { dailyGreeting(); render(); }
   else {
     app.innerHTML = `<div class="boot"><img class="logo-mark" src="img/brand/icon-96.png" alt=""><p>Жүктелуде…</p></div>`;
-    import("./cloud.js?v=202612250542")
+    import("./cloud.js?v=202612250730")
       .then(() => window.Cloud.restore())
       .then(({ user, error }) => {
         cloudUser = user ? fillUser(user) : null;
