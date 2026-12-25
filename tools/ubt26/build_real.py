@@ -6,10 +6,10 @@ import json, os, re, sys
 from PIL import Image
 repo, imdir, info = sys.argv[1], sys.argv[2], sys.argv[3]
 ns = {}; exec(open(os.path.join(repo, 'tools/ubt26/real_qa.py'), encoding='utf-8').read(), ns)
-IM = json.load(open(info, encoding='utf-8')); NOIMG = ns.get('NOIMG', set())
+IM = json.load(open(info, encoding='utf-8')); NOIMG = ns.get('NOIMG', set()); DROP = ns.get('DROP', set())
 os.makedirs(os.path.join(repo, 'img/ubt26/real'), exist_ok=True)
 items, seen = [], {}
-for row, q, a in ns['QA']:
+for qi, (row, q, a) in enumerate(ns['QA']):
     x = {'q': q, 'a': a}
     # жазбаша тест үшін: жауап бір қысқа жол болса — сол қабылданады
     if '\n' not in a and len(a) <= 32 and not re.search(r'[:;,—=×→]', a):
@@ -17,6 +17,7 @@ for row, q, a in ns['QA']:
         x['k'] = [a] + (list(m.groups()) if m else [s for s in a.split(' немесе ') if s != a])
     seen[row] = seen.get(row, 0) + 1
     names = [n for n, *_ in IM.get(str(row), []) if n not in NOIMG] if seen[row] == 1 else []
+    if qi in DROP: continue
     if names:
         x['img'] = []
         n = len(items) + 1
