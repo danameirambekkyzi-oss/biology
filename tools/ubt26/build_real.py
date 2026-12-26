@@ -12,7 +12,7 @@ items, seen = [], {}
 for qi, (row, q, a) in enumerate(ns['QA']):
     x = {'q': q, 'a': a}
     # жазбаша тест үшін: жауап бір қысқа жол болса — сол қабылданады
-    if '\n' not in a and len(a) <= 32 and not re.search(r'[:;,—=×→]', a):
+    if a and '\n' not in a and len(a) <= 32 and not re.search(r'[:;,—=×→]', a):
         m = re.fullmatch(r'(.+?) \((.+)\)', a)
         x['k'] = [a] + (list(m.groups()) if m else [s for s in a.split(' немесе ') if s != a])
     seen[row] = seen.get(row, 0) + 1
